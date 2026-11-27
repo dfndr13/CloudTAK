@@ -1549,276 +1549,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/api/basemap/{:basemapid}/tiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a basemap tilejson */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description No Description */
-                    token?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description No Description */
-                    ":basemapid": number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Successful Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @constant */
-                            tilejson: "3.0.0";
-                            version: string;
-                            /** @constant */
-                            scheme: "xyz";
-                            name: string;
-                            description: string;
-                            attribution?: string;
-                            tileSize?: number;
-                            minzoom: number;
-                            maxzoom: number;
-                            tiles: string[];
-                            bounds: [
-                                number,
-                                number,
-                                number,
-                                number
-                            ];
-                            /** @enum {string} */
-                            encoding?: "mapbox" | "terrarium";
-                            center: number[];
-                            type: string;
-                            format?: string;
-                            vector_layers?: {
-                                id: string;
-                                fields: {
-                                    [key: string]: string;
-                                };
-                                minzoom?: number;
-                                maxzoom?: number;
-                                description?: string;
-                            }[];
-                            /** @description Raster legend entries - a CloudTAK extension to TileJSON */
-                            legend?: {
-                                label: string;
-                                /** @description CSS color of the legend swatch */
-                                color: string;
-                            }[];
-                            actions: {
-                                feature: ("query" | "fetch" | "create" | "update" | "delete")[];
-                            };
-                        };
-                    };
-                };
-                /** @description Error Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/basemap/{:basemapid}/tiles/{:z}/{:x}/{:y}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a basemap tile */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description No Description */
-                    token?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description No Description */
-                    ":basemapid": number;
-                    /** @description No Description */
-                    ":z": number;
-                    /** @description No Description */
-                    ":x": number;
-                    /** @description No Description */
-                    ":y": number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Successful Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Error Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/basemap/{:basemapid}/feature": {
         parameters: {
             query?: never;
@@ -2146,6 +1876,1394 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chatroom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the Chatrooms the user is a Member of */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: number;
+                            items: {
+                                id: string;
+                                type: "direct" | "group" | "broadcast";
+                                name: string;
+                                created: string;
+                                updated: string;
+                                role: "owner" | "member";
+                                muted: boolean;
+                                unread: number;
+                                last_read: null | string;
+                                members: {
+                                    uid: string;
+                                    callsign: string;
+                                    role: "owner" | "member";
+                                    /** @description The Member is a user of this CloudTAK Server */
+                                    local: boolean;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Open the Direct Chatroom with another Member, or create a Group the user owns */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        type: "direct" | "group";
+                        member?: {
+                            uid: string;
+                            callsign: string;
+                        };
+                        /** @description Name of a Group */
+                        name?: string;
+                        /** @description Other Members of a Group */
+                        members?: {
+                            uid: string;
+                            callsign: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            type: "direct" | "group" | "broadcast";
+                            name: string;
+                            created: string;
+                            updated: string;
+                            role: "owner" | "member";
+                            muted: boolean;
+                            unread: number;
+                            last_read: null | string;
+                            members: {
+                                uid: string;
+                                callsign: string;
+                                role: "owner" | "member";
+                                /** @description The Member is a user of this CloudTAK Server */
+                                local: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chatroom/{:chatroom}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a Chatroom the user is a Member of */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            type: "direct" | "group" | "broadcast";
+                            name: string;
+                            created: string;
+                            updated: string;
+                            role: "owner" | "member";
+                            muted: boolean;
+                            unread: number;
+                            last_read: null | string;
+                            members: {
+                                uid: string;
+                                callsign: string;
+                                role: "owner" | "member";
+                                /** @description The Member is a user of this CloudTAK Server */
+                                local: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Leave a Chatroom - the owner of a Group deletes it for every Member, a Direct Chatroom is cleared for the user only */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update a Chatroom - advancing last_read marks earlier Messages as read and tells their senders */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Only the owner of a Group can rename it */
+                        name?: string;
+                        muted?: boolean;
+                        /**
+                         * Format: uuid
+                         * @description ID of the newest Message the user has seen
+                         */
+                        last_read?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            type: "direct" | "group" | "broadcast";
+                            name: string;
+                            created: string;
+                            updated: string;
+                            role: "owner" | "member";
+                            muted: boolean;
+                            unread: number;
+                            last_read: null | string;
+                            members: {
+                                uid: string;
+                                callsign: string;
+                                role: "owner" | "member";
+                                /** @description The Member is a user of this CloudTAK Server */
+                                local: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/chatroom/{:chatroom}/member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the Members of a Group the user owns */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        members: {
+                            uid: string;
+                            callsign: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            type: "direct" | "group" | "broadcast";
+                            name: string;
+                            created: string;
+                            updated: string;
+                            role: "owner" | "member";
+                            muted: boolean;
+                            unread: number;
+                            last_read: null | string;
+                            members: {
+                                uid: string;
+                                callsign: string;
+                                role: "owner" | "member";
+                                /** @description The Member is a user of this CloudTAK Server */
+                                local: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chatroom/{:chatroom}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the Messages of a Chatroom, newest first */
+        get: {
+            parameters: {
+                query: {
+                    /** @description No Description */
+                    limit: number;
+                    /** @description Only Messages older than this Message */
+                    before?: string;
+                    /** @description Only Messages created or changed after this ISO 8601 time */
+                    since?: string;
+                    /** @description Only Messages containing this text */
+                    filter?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total: number;
+                            items: {
+                                id: string;
+                                chatroom: string;
+                                created: string;
+                                updated: string;
+                                sender_uid: string;
+                                sender_callsign: string;
+                                body: string;
+                                reply_to: null | string;
+                                metadata: {
+                                    location?: number[];
+                                };
+                                edited: null | string;
+                                deleted: null | string;
+                                status: null | ("sent" | "pending" | "failed" | "delivered" | "read");
+                                reactions: {
+                                    emoji: string;
+                                    uids: string[];
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Send a Message to every Member of a Chatroom - repeating a request with the same ID never sends twice */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Client generated ID
+                         */
+                        id?: string;
+                        body: string;
+                        /** Format: uuid */
+                        reply_to?: string;
+                        metadata?: {
+                            location?: number[];
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            chatroom: string;
+                            created: string;
+                            updated: string;
+                            sender_uid: string;
+                            sender_callsign: string;
+                            body: string;
+                            reply_to: null | string;
+                            metadata: {
+                                location?: number[];
+                            };
+                            edited: null | string;
+                            deleted: null | string;
+                            status: null | ("sent" | "pending" | "failed" | "delivered" | "read");
+                            reactions: {
+                                emoji: string;
+                                uids: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chatroom/{:chatroom}/message/{:message}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a Message the user sent for every Member - TAK clients keep their copy */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                    /** @description No Description */
+                    ":message": string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            chatroom: string;
+                            created: string;
+                            updated: string;
+                            sender_uid: string;
+                            sender_callsign: string;
+                            body: string;
+                            reply_to: null | string;
+                            metadata: {
+                                location?: number[];
+                            };
+                            edited: null | string;
+                            deleted: null | string;
+                            status: null | ("sent" | "pending" | "failed" | "delivered" | "read");
+                            reactions: {
+                                emoji: string;
+                                uids: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Edit a Message the user sent - the change is not sent to TAK clients */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                    /** @description No Description */
+                    ":message": string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            chatroom: string;
+                            created: string;
+                            updated: string;
+                            sender_uid: string;
+                            sender_callsign: string;
+                            body: string;
+                            reply_to: null | string;
+                            metadata: {
+                                location?: number[];
+                            };
+                            edited: null | string;
+                            deleted: null | string;
+                            status: null | ("sent" | "pending" | "failed" | "delivered" | "read");
+                            reactions: {
+                                emoji: string;
+                                uids: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/chatroom/{:chatroom}/message/{:message}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add or remove the user's reaction to a Message */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description No Description */
+                    ":chatroom": string;
+                    /** @description No Description */
+                    ":message": string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        emoji: string;
+                        /** @default true */
+                        active: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            chatroom: string;
+                            created: string;
+                            updated: string;
+                            sender_uid: string;
+                            sender_callsign: string;
+                            body: string;
+                            reply_to: null | string;
+                            metadata: {
+                                location?: number[];
+                            };
+                            edited: null | string;
+                            deleted: null | string;
+                            status: null | ("sent" | "pending" | "failed" | "delivered" | "read");
+                            reactions: {
+                                emoji: string;
+                                uids: string[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -5289,7 +6407,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -5582,7 +6709,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -5596,7 +6723,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */
@@ -5925,7 +7052,16 @@ export interface paths {
                                 chatroom: string;
                                 id?: string;
                                 senderCallsign: string;
+                                /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                deleteChild?: string;
                                 chatgrp: unknown;
+                                /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                hierarchy?: {
+                                    uid: string;
+                                    name: string;
+                                    type: "group" | "contact";
+                                    children?: unknown[];
+                                };
                             };
                             track?: {
                                 speed?: string;
@@ -6218,7 +7354,7 @@ export interface paths {
                             };
                             spatial?: {
                                 version?: number;
-                                attitude: {
+                                attitude?: {
                                     /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                     roll: number;
                                     /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -6232,7 +7368,7 @@ export interface paths {
                                     /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                     eYaw?: number;
                                 };
-                                spin: {
+                                spin?: {
                                     /** @description Degrees per second with positive indicating to the pilots right */
                                     roll: number;
                                     /** @description Degrees per second with positive indicating nose up. */
@@ -6482,7 +7618,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -6775,7 +7920,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -6789,7 +7934,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -7240,7 +8385,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -7533,7 +8687,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -7547,7 +8701,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -8001,7 +9155,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -8294,7 +9457,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -8308,7 +9471,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -8564,7 +9727,16 @@ export interface paths {
                                             chatroom: string;
                                             id?: string;
                                             senderCallsign: string;
+                                            /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                            deleteChild?: string;
                                             chatgrp: unknown;
+                                            /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                            hierarchy?: {
+                                                uid: string;
+                                                name: string;
+                                                type: "group" | "contact";
+                                                children?: unknown[];
+                                            };
                                         };
                                         track?: {
                                             speed?: string;
@@ -8857,7 +10029,7 @@ export interface paths {
                                         };
                                         spatial?: {
                                             version?: number;
-                                            attitude: {
+                                            attitude?: {
                                                 /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                                 roll: number;
                                                 /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -8871,7 +10043,7 @@ export interface paths {
                                                 /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                                 eYaw?: number;
                                             };
-                                            spin: {
+                                            spin?: {
                                                 /** @description Degrees per second with positive indicating to the pilots right */
                                                 roll: number;
                                                 /** @description Degrees per second with positive indicating nose up. */
@@ -9224,7 +10396,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -9517,7 +10698,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -9531,7 +10712,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -9893,7 +11074,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -10186,7 +11376,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -10200,7 +11390,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */
@@ -16243,7 +17433,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -16536,7 +17735,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -16550,7 +17749,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -16813,7 +18012,16 @@ export interface paths {
                                             chatroom: string;
                                             id?: string;
                                             senderCallsign: string;
+                                            /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                            deleteChild?: string;
                                             chatgrp: unknown;
+                                            /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                            hierarchy?: {
+                                                uid: string;
+                                                name: string;
+                                                type: "group" | "contact";
+                                                children?: unknown[];
+                                            };
                                         };
                                         track?: {
                                             speed?: string;
@@ -17106,7 +18314,7 @@ export interface paths {
                                         };
                                         spatial?: {
                                             version?: number;
-                                            attitude: {
+                                            attitude?: {
                                                 /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                                 roll: number;
                                                 /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -17120,7 +18328,7 @@ export interface paths {
                                                 /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                                 eYaw?: number;
                                             };
-                                            spin: {
+                                            spin?: {
                                                 /** @description Degrees per second with positive indicating to the pilots right */
                                                 roll: number;
                                                 /** @description Degrees per second with positive indicating nose up. */
@@ -17365,7 +18573,16 @@ export interface paths {
                                             chatroom: string;
                                             id?: string;
                                             senderCallsign: string;
+                                            /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                            deleteChild?: string;
                                             chatgrp: unknown;
+                                            /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                            hierarchy?: {
+                                                uid: string;
+                                                name: string;
+                                                type: "group" | "contact";
+                                                children?: unknown[];
+                                            };
                                         };
                                         track?: {
                                             speed?: string;
@@ -17658,7 +18875,7 @@ export interface paths {
                                         };
                                         spatial?: {
                                             version?: number;
-                                            attitude: {
+                                            attitude?: {
                                                 /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                                 roll: number;
                                                 /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -17672,7 +18889,7 @@ export interface paths {
                                                 /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                                 eYaw?: number;
                                             };
-                                            spin: {
+                                            spin?: {
                                                 /** @description Degrees per second with positive indicating to the pilots right */
                                                 roll: number;
                                                 /** @description Degrees per second with positive indicating nose up. */
@@ -20584,8 +21801,6 @@ export interface paths {
                                  */
                                 channels: number[];
                                 id: string;
-                                /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                                external_id: string;
                                 /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                                 external_ids: {
                                     [key: string]: string;
@@ -20784,7 +21999,7 @@ export interface paths {
                             system: string;
                             /** @description ID of the record in the external system - an empty value removes the system from the record */
                             value: string;
-                        } | string;
+                        };
                         /** @default  */
                         remarks: string;
                         /**
@@ -20896,8 +22111,6 @@ export interface paths {
                              */
                             channels: number[];
                             id: string;
-                            /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                            external_id: string;
                             /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                             external_ids: {
                                 [key: string]: string;
@@ -21116,8 +22329,6 @@ export interface paths {
                              */
                             channels: number[];
                             id: string;
-                            /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                            external_id: string;
                             /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                             external_ids: {
                                 [key: string]: string;
@@ -21392,7 +22603,7 @@ export interface paths {
                             system: string;
                             /** @description ID of the record in the external system - an empty value removes the system from the record */
                             value: string;
-                        } | string;
+                        };
                         remarks?: string;
                         /** @description User defined key/value Device metadata - replaces the existing metadata object */
                         metadata?: {
@@ -21494,8 +22705,6 @@ export interface paths {
                              */
                             channels: number[];
                             id: string;
-                            /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                            external_id: string;
                             /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                             external_ids: {
                                 [key: string]: string;
@@ -23893,8 +25102,6 @@ export interface paths {
                                         url: string;
                                     }[];
                                     id: string;
-                                    /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                                    external_id: string;
                                     /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                                     external_ids: {
                                         [key: string]: string;
@@ -24158,8 +25365,6 @@ export interface paths {
                                     url: string;
                                 }[];
                                 id: string;
-                                /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                                external_id: string;
                                 /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                                 external_ids: {
                                     [key: string]: string;
@@ -24531,8 +25736,6 @@ export interface paths {
                                     url: string;
                                 }[];
                                 id: string;
-                                /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                                external_id: string;
                                 /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                                 external_ids: {
                                     [key: string]: string;
@@ -25754,8 +26957,6 @@ export interface paths {
                                     url: string;
                                 }[];
                                 id: string;
-                                /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                                external_id: string;
                                 /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                                 external_ids: {
                                     [key: string]: string;
@@ -25927,7 +27128,7 @@ export interface paths {
                             system: string;
                             /** @description ID of the record in the external system - an empty value removes the system from the record */
                             value: string;
-                        } | string;
+                        };
                         /**
                          * @description Can users other than the creator edit the Event
                          * @default true
@@ -26088,8 +27289,6 @@ export interface paths {
                                 url: string;
                             }[];
                             id: string;
-                            /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                            external_id: string;
                             /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                             external_ids: {
                                 [key: string]: string;
@@ -26334,8 +27533,6 @@ export interface paths {
                                 url: string;
                             }[];
                             id: string;
-                            /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                            external_id: string;
                             /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                             external_ids: {
                                 [key: string]: string;
@@ -26613,7 +27810,7 @@ export interface paths {
                             system: string;
                             /** @description ID of the record in the external system - an empty value removes the system from the record */
                             value: string;
-                        } | string;
+                        };
                         editable?: boolean;
                         /** @description User defined key/value Event metadata - replaces the existing metadata object */
                         metadata?: {
@@ -26748,8 +27945,6 @@ export interface paths {
                                 url: string;
                             }[];
                             id: string;
-                            /** @description Deprecated - ID of the record under the default system, use external_ids - removed in v14 */
-                            external_id: string;
                             /** @description IDs of the record in external systems keyed by system - ie: { "active911": "1234", "caltopo": "B42325" } */
                             external_ids: {
                                 [key: string]: string;
@@ -30415,117 +31610,6 @@ export interface paths {
                 };
             };
         };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/fonts/{:fontstack}/{:start-{:end}.pbf}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Return MapLibre Font Glyphs */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Font Stack */
-                    ":fontstack": string;
-                    /** @description Starting Glyph */
-                    ":start": number;
-                    /** @description Ending Glyph */
-                    ":end": number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Successful Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Error Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -35773,7 +36857,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -36066,7 +37159,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -36080,7 +37173,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */
@@ -36430,7 +37523,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -36723,7 +37825,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -36737,7 +37839,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -37097,7 +38199,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -37390,7 +38501,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -37404,7 +38515,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */
@@ -40629,7 +41740,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -40922,7 +42042,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -40936,7 +42056,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */
@@ -41276,7 +42396,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -41569,7 +42698,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -41583,7 +42712,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -48231,7 +49360,7 @@ export interface paths {
                     /** @description Order in which results are returned based on the "sort" query param */
                     order: "asc" | "desc";
                     /** @description No Description */
-                    sort: "id" | "created" | "updated" | "name" | "description" | "enabled" | "api_version" | "version" | "sha256" | "size" | "username" | "enableRLS";
+                    sort: "id" | "created" | "updated" | "name" | "description" | "author" | "license" | "homepage" | "logo" | "enabled" | "api_version" | "version" | "sha256" | "size" | "username" | "enableRLS";
                     /** @description Filter results by a human readable name field */
                     filter: string;
                     /** @description Filter by enabled state */
@@ -48258,6 +49387,10 @@ export interface paths {
                                 updated: string;
                                 name: string;
                                 description: string;
+                                author: string;
+                                license: string;
+                                homepage: string;
+                                logo: null | string;
                                 enabled: boolean;
                                 api_version: number;
                                 version: null | string;
@@ -48341,121 +49474,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a Plugin. It stays disabled until a bundle is uploaded and it is enabled */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description Human readable name */
-                        name: string;
-                        /** @description Human readable description */
-                        description?: string;
-                        /** @description Version of the CloudTAK Plugin API the bundle was built against */
-                        api_version?: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description Successful Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            created: string;
-                            updated: string;
-                            name: string;
-                            description: string;
-                            enabled: boolean;
-                            api_version: number;
-                            version: null | string;
-                            sha256: null | string;
-                            size: null | number;
-                            username: null | string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-            };
-        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -48495,6 +49514,10 @@ export interface paths {
                             updated: string;
                             name: string;
                             description: string;
+                            author: string;
+                            license: string;
+                            homepage: string;
+                            logo: null | string;
                             enabled: boolean;
                             api_version: number;
                             version: null | string;
@@ -48679,7 +49702,7 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update a Plugin */
+        /** Enable or disable a Plugin */
         patch: {
             parameters: {
                 query?: never;
@@ -48693,12 +49716,6 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description Human readable name */
-                        name?: string;
-                        /** @description Human readable description */
-                        description?: string;
-                        /** @description Version of the CloudTAK Plugin API the bundle was built against */
-                        api_version?: number;
                         enabled?: boolean;
                     };
                 };
@@ -48717,6 +49734,10 @@ export interface paths {
                             updated: string;
                             name: string;
                             description: string;
+                            author: string;
+                            license: string;
+                            homepage: string;
+                            logo: null | string;
                             enabled: boolean;
                             api_version: number;
                             version: null | string;
@@ -48798,6 +49819,133 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/plugin/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a Plugin bundle as a .tar.gz containing manifest.json and index.js. Creates the Plugin named in the manifest or replaces its current version */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": unknown;
+                };
+            };
+            responses: {
+                /** @description Successful Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            created: string;
+                            updated: string;
+                            name: string;
+                            description: string;
+                            author: string;
+                            license: string;
+                            homepage: string;
+                            logo: null | string;
+                            enabled: boolean;
+                            api_version: number;
+                            version: null | string;
+                            sha256: null | string;
+                            size: null | number;
+                            username: null | string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+                /** @description Error Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: number;
+                            message: string;
+                            /** @description Extended error details (ie: TAK Server exception trace) */
+                            details?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/plugin/{:plugin}/bundle": {
@@ -48905,120 +50053,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Upload a new version of the Plugin bundle as a single ES module */
-        post: {
-            parameters: {
-                query: {
-                    /** @description Version of the Plugin bundle */
-                    version: string;
-                };
-                header?: never;
-                path: {
-                    /** @description No Description */
-                    ":plugin": string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": unknown;
-                };
-            };
-            responses: {
-                /** @description Successful Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            created: string;
-                            updated: string;
-                            name: string;
-                            description: string;
-                            enabled: boolean;
-                            api_version: number;
-                            version: null | string;
-                            sha256: null | string;
-                            size: null | number;
-                            username: null | string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-            };
-        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -49748,7 +50783,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get User's Profile Chats */
+        /**
+         * Deprecated: use GET /chatroom
+         * @deprecated
+         */
         get: {
             parameters: {
                 query?: never;
@@ -49848,7 +50886,10 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete User's Chats */
+        /**
+         * Deprecated: use DELETE /chatroom/:chatroom
+         * @deprecated
+         */
         delete: {
             parameters: {
                 query: {
@@ -49962,7 +51003,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete User's Chats */
+        /**
+         * Deprecated: use DELETE /chatroom/:chatroom
+         * @deprecated
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -50073,7 +51117,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get User's Chats */
+        /**
+         * Deprecated: use GET /chatroom/:chatroom/message
+         * @deprecated
+         */
         get: {
             parameters: {
                 query: {
@@ -50084,7 +51131,7 @@ export interface paths {
                     /** @description Order in which results are returned based on the "sort" query param */
                     order: "asc" | "desc";
                     /** @description No Description */
-                    sort: "id" | "username" | "created" | "updated" | "read" | "chatroom" | "sender_callsign" | "sender_uid" | "message_id" | "message" | "status" | "enableRLS";
+                    sort?: string;
                 };
                 header?: never;
                 path: {
@@ -50181,7 +51228,10 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete User's Chats */
+        /**
+         * Deprecated: use DELETE /chatroom/:chatroom/message/:message
+         * @deprecated
+         */
         delete: {
             parameters: {
                 query: {
@@ -50542,7 +51592,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -50835,7 +51894,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -50849,7 +51908,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */
@@ -51188,7 +52247,16 @@ export interface paths {
                                 chatroom: string;
                                 id?: string;
                                 senderCallsign: string;
+                                /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                deleteChild?: string;
                                 chatgrp: unknown;
+                                /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                hierarchy?: {
+                                    uid: string;
+                                    name: string;
+                                    type: "group" | "contact";
+                                    children?: unknown[];
+                                };
                             };
                             track?: {
                                 speed?: string;
@@ -51481,7 +52549,7 @@ export interface paths {
                             };
                             spatial?: {
                                 version?: number;
-                                attitude: {
+                                attitude?: {
                                     /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                     roll: number;
                                     /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -51495,7 +52563,7 @@ export interface paths {
                                     /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                     eYaw?: number;
                                 };
-                                spin: {
+                                spin?: {
                                     /** @description Degrees per second with positive indicating to the pilots right */
                                     roll: number;
                                     /** @description Degrees per second with positive indicating nose up. */
@@ -51745,7 +52813,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -52038,7 +53115,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -52052,7 +53129,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -52500,7 +53577,16 @@ export interface paths {
                                     chatroom: string;
                                     id?: string;
                                     senderCallsign: string;
+                                    /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                    deleteChild?: string;
                                     chatgrp: unknown;
+                                    /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                    hierarchy?: {
+                                        uid: string;
+                                        name: string;
+                                        type: "group" | "contact";
+                                        children?: unknown[];
+                                    };
                                 };
                                 track?: {
                                     speed?: string;
@@ -52793,7 +53879,7 @@ export interface paths {
                                 };
                                 spatial?: {
                                     version?: number;
-                                    attitude: {
+                                    attitude?: {
                                         /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                         roll: number;
                                         /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -52807,7 +53893,7 @@ export interface paths {
                                         /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                         eYaw?: number;
                                     };
-                                    spin: {
+                                    spin?: {
                                         /** @description Degrees per second with positive indicating to the pilots right */
                                         roll: number;
                                         /** @description Degrees per second with positive indicating nose up. */
@@ -56666,6 +57752,7 @@ export interface paths {
                             geometry_point_type?: string;
                             geometry_point_color?: string;
                             geometry_point_icon?: string;
+                            icon_favorites: string[];
                         };
                     };
                 };
@@ -56800,6 +57887,7 @@ export interface paths {
                         geometry_point_type?: string;
                         geometry_point_color?: string;
                         geometry_point_icon?: string;
+                        icon_favorites?: string[];
                     };
                 };
             };
@@ -56865,6 +57953,7 @@ export interface paths {
                             geometry_point_type?: string;
                             geometry_point_color?: string;
                             geometry_point_icon?: string;
+                            icon_favorites: string[];
                         };
                     };
                 };
@@ -60828,6 +61917,7 @@ export interface paths {
                             geometry_point_type?: string;
                             geometry_point_color?: string;
                             geometry_point_icon?: string;
+                            icon_favorites: string[];
                             /** @description Public metadata of an X509 certificate - clients derive expiry state from validTo */
                             certificate?: {
                                 subject: string;
@@ -61116,6 +62206,7 @@ export interface paths {
                             geometry_point_type?: string;
                             geometry_point_color?: string;
                             geometry_point_icon?: string;
+                            icon_favorites: string[];
                             /** @description Public metadata of an X509 certificate - clients derive expiry state from validTo */
                             certificate?: {
                                 subject: string;
@@ -63806,214 +64897,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search/reverse/{:longitude}/{:latitude}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get information about a given point */
-        get: {
-            parameters: {
-                query: {
-                    /** @description No Description */
-                    provider?: string;
-                    /** @description No Description */
-                    altitude: number;
-                    /** @description No Description */
-                    elevation?: number;
-                };
-                header?: never;
-                path: {
-                    /** @description No Description */
-                    ":latitude": number;
-                    /** @description No Description */
-                    ":longitude": number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Successful Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            sun: {
-                                /** @description sunrise (top edge of the sun appears on the horizon) */
-                                sunrise: string | null;
-                                /** @description sunrise ends (bottom edge of the sun touches the horizon) */
-                                sunriseEnd: string | null;
-                                /** @description morning golden hour (soft light, best time for photography) ends */
-                                goldenHourEnd: string | null;
-                                /** @description solar noon (sun is in the highest position) */
-                                solarNoon: string | null;
-                                /** @description evening golden hour starts */
-                                goldenHour: string | null;
-                                /** @description sunset starts (bottom edge of the sun touches the horizon) */
-                                sunsetStart: string | null;
-                                /** @description sunset (sun disappears below the horizon, evening civil twilight starts) */
-                                sunset: string | null;
-                                /** @description dusk (evening nautical twilight starts) */
-                                dusk: string | null;
-                                /** @description nautical dusk (evening astronomical twilight starts) */
-                                nauticalDusk: string | null;
-                                /** @description night starts (dark enough for astronomical observations) */
-                                night: string | null;
-                                /** @description nadir (darkest moment of the night, sun is in the lowest position) */
-                                nadir: string | null;
-                                /** @description night ends (morning astronomical twilight starts) */
-                                nightEnd: string | null;
-                                /** @description nautical dawn (morning nautical twilight starts) */
-                                nauticalDawn: string | null;
-                                /** @description dawn (morning nautical twilight ends, morning civil twilight starts) */
-                                dawn: string | null;
-                                /** @description IANA timezone identifier at the queried coordinate. The times above are UTC instants; render them in this zone, not the viewer's. Null if it could not be resolved, in which case present them as UTC. */
-                                timezone: string | null;
-                            };
-                            magnetic: {
-                                declination: number;
-                                inclination: number;
-                            };
-                            weather: null | {
-                                type: string;
-                                properties: {
-                                    units: string;
-                                    forecastGenerator: string;
-                                    generatedAt: string;
-                                    updateTime: string;
-                                    validTimes: string;
-                                    elevation: {
-                                        unitCode: string;
-                                        value: number;
-                                    };
-                                    periods: {
-                                        number: number;
-                                        name: string;
-                                        startTime: string;
-                                        endTime: string;
-                                        isDaytime: boolean;
-                                        temperature: number;
-                                        temperatureUnit: string;
-                                        temperatureTrend: unknown;
-                                        probabilityOfPrecipitation: {
-                                            unitCode: string;
-                                            value: number;
-                                        };
-                                        dewpoint: {
-                                            unitCode: string;
-                                            value: number;
-                                        };
-                                        relativeHumidity: {
-                                            unitCode: string;
-                                            value: number;
-                                        };
-                                        windSpeed: string;
-                                        windDirection: string;
-                                        icon: string;
-                                        shortForecast: string;
-                                        detailedForecast: string;
-                                    }[];
-                                };
-                                geometry: {
-                                    type: string;
-                                    coordinates: number[][][];
-                                };
-                            };
-                            reverse: null | {
-                                /** @description Normalized category of the result */
-                                type?: "address" | "street" | "poi" | "trailhead" | "parking" | "hospital" | "police" | "park" | "peak" | "locality" | "region" | "postal";
-                                LongLabel: string;
-                                ShortLabel: string;
-                                Addr_type: string;
-                            };
-                            elevation: null | string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-                /** @description Error Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: number;
-                            message: string;
-                            /** @description Extended error details (ie: TAK Server exception trace) */
-                            details?: string;
-                        };
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/search/reverse/{:longitude}/{:latitude}/sun": {
         parameters: {
             query?: never;
@@ -64919,7 +65802,16 @@ export interface paths {
                                         chatroom: string;
                                         id?: string;
                                         senderCallsign: string;
+                                        /** @description UID of a group that the sender deleted from the group this message is addressed to */
+                                        deleteChild?: string;
                                         chatgrp: unknown;
+                                        /** @description Group membership tree sent with a GeoChat to a user created group, rooted at the UserGroups group */
+                                        hierarchy?: {
+                                            uid: string;
+                                            name: string;
+                                            type: "group" | "contact";
+                                            children?: unknown[];
+                                        };
                                     };
                                     track?: {
                                         speed?: string;
@@ -65212,7 +66104,7 @@ export interface paths {
                                     };
                                     spatial?: {
                                         version?: number;
-                                        attitude: {
+                                        attitude?: {
                                             /** @description Roll of entity in degrees. Positive indicates listing to the right. */
                                             roll: number;
                                             /** @description Pitch of entity in degrees. Positive indicates nose point up. */
@@ -65226,7 +66118,7 @@ export interface paths {
                                             /** @description 1-sigma error of yaw with respect to a zero mean normal Gaussian distribution. */
                                             eYaw?: number;
                                         };
-                                        spin: {
+                                        spin?: {
                                             /** @description Degrees per second with positive indicating to the pilots right */
                                             roll: number;
                                             /** @description Degrees per second with positive indicating nose up. */

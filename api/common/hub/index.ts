@@ -57,6 +57,16 @@ export type SubmitCotsRequest = {
     // ConnectionPool.cots()) so a stale replay:true from an earlier playback
     // never survives on a CoT UID that's now genuinely live.
     replay?: boolean;
+
+    /** Reject unless the CoTs were written to a TAK connection that is ready for them */
+    confirm?: boolean;
+
+    /** The CoTs are the user's own position, forwarded only from their broadcaster session */
+    selfLocation?: {
+        session?: string;
+        source: 'gps' | 'manual' | 'none';
+        accuracy?: number | null;
+    };
 };
 
 export interface HubClient {

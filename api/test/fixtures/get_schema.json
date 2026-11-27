@@ -49,16 +49,6 @@
         "query": true,
         "res": true
     },
-    "GET /basemap/:basemapid/tiles": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /basemap/:basemapid/tiles/:z/:x/:y": {
-        "body": false,
-        "query": true,
-        "res": false
-    },
     "POST /basemap/:basemapid/feature": {
         "body": true,
         "query": false,
@@ -71,6 +61,61 @@
     },
     "DELETE /basemap/:basemapid": {
         "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /chatroom": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /chatroom": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /chatroom/:chatroom": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PATCH /chatroom/:chatroom": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /chatroom/:chatroom": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PUT /chatroom/:chatroom/member": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /chatroom/:chatroom/message": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "POST /chatroom/:chatroom/message": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "PATCH /chatroom/:chatroom/message/:message": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /chatroom/:chatroom/message/:message": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PUT /chatroom/:chatroom/message/:message/reaction": {
+        "body": true,
         "query": false,
         "res": true
     },
@@ -804,11 +849,6 @@
         "query": true,
         "res": true
     },
-    "GET /fonts/:fontstack/:start-:end.pbf": {
-        "body": false,
-        "query": false,
-        "res": false
-    },
     "GET /geofence": {
         "body": false,
         "query": false,
@@ -1379,146 +1419,6 @@
         "query": false,
         "res": true
     },
-    "GET /plugin/air-aware/pack/:pack/manifest": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/pack/:pack/tile/:key": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/pack/:pack/file/:file": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/tfr": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/tfr/:id": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/metar": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/states": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /cam-depot/sync": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /cam-depot/cameras": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/search": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/status": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/still/:camera.jpg": {
-        "body": false,
-        "query": false,
-        "res": false
-    },
-    "GET /livewx/lightning": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /livewx/proxy": {
-        "body": false,
-        "query": true,
-        "res": false
-    },
-    "GET /takcad/geocode": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /takcad/geocode/reverse": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /marti/plugins/takcad/submit": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "POST /marti/plugins/takcad/submit": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
-    "PUT /marti/plugins/takcad/submit/result": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
-    "DELETE /marti/plugins/takcad/submit": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/states": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/categories": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/status": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /plugin/terrain-data-downloader/plan": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /plugin/terrain-data-downloader/job": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/job": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/job/:jobid": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "DELETE /plugin/terrain-data-downloader/job/:jobid": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
     "GET /plugin": {
         "body": false,
         "query": true,
@@ -1526,11 +1426,6 @@
     },
     "GET /plugin/:plugin": {
         "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /plugin": {
-        "body": true,
         "query": false,
         "res": true
     },
@@ -1544,9 +1439,9 @@
         "query": false,
         "res": true
     },
-    "POST /plugin/:plugin/bundle": {
+    "POST /plugin/bundle": {
         "body": true,
-        "query": true,
+        "query": false,
         "res": true
     },
     "GET /plugin/:plugin/bundle": {
@@ -2049,19 +1944,49 @@
         "query": false,
         "res": false
     },
-    "GET /simulator/units": {
+    "GET /search": {
         "body": false,
         "query": false,
         "res": true
     },
-    "PUT /simulator/units/:uid": {
-        "body": true,
+    "GET /search/reverse/:longitude/:latitude/sun": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/magnetic": {
+        "body": false,
         "query": false,
         "res": true
     },
-    "DELETE /simulator/units/:uid": {
+    "GET /search/reverse/:longitude/:latitude/weather": {
         "body": false,
         "query": false,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/reverse": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/elevation": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/route": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/forward": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/suggest": {
+        "body": false,
+        "query": true,
         "res": true
     },
     "GET /iconset": {
@@ -2128,6 +2053,161 @@
         "body": false,
         "query": true,
         "res": false
+    },
+    "GET /plugin/air-aware/pack/:pack/manifest": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/pack/:pack/tile/:key": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/pack/:pack/file/:file": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/tfr": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/tfr/:id": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/metar": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/states": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /cam-depot/sync": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /cam-depot/cameras": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/search": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/status": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/still/:camera.jpg": {
+        "body": false,
+        "query": false,
+        "res": false
+    },
+    "GET /livewx/lightning": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /livewx/proxy": {
+        "body": false,
+        "query": true,
+        "res": false
+    },
+    "GET /takcad/geocode": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /takcad/geocode/reverse": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /marti/plugins/takcad/submit": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "POST /marti/plugins/takcad/submit": {
+        "body": true,
+        "query": true,
+        "res": true
+    },
+    "PUT /marti/plugins/takcad/submit/result": {
+        "body": true,
+        "query": true,
+        "res": true
+    },
+    "DELETE /marti/plugins/takcad/submit": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/states": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/categories": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/status": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /plugin/terrain-data-downloader/plan": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /plugin/terrain-data-downloader/job": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/job": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/job/:jobid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "DELETE /plugin/terrain-data-downloader/job/:jobid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /simulator/units": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PUT /simulator/units/:uid": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /simulator/units/:uid": {
+        "body": false,
+        "query": false,
+        "res": true
     },
     "GET /sidebar-config": {
         "body": false,
@@ -2227,56 +2307,6 @@
     "POST /replay/import": {
         "body": true,
         "query": false,
-        "res": true
-    },
-    "GET /search": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/sun": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/magnetic": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/weather": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/reverse": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/elevation": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/route": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/forward": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/suggest": {
-        "body": false,
-        "query": true,
         "res": true
     },
     "GET /dispatcher/access": {

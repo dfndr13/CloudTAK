@@ -12,14 +12,11 @@
 
 ### Deprecation Notices
 
-- `GET /api/search/reverse/:long/:lat` endpoint is deprecated and will be removed in v14, use `GET /api/search/reverse/:long/:lat/<type>` instead
 - `Layer.template` is deprecated and will be removed
-- The `external_id` string on CoreEvent & CoreDevice requests & responses is deprecated and will be removed in v14, use `external_id: { system, value }` on requests and `external_ids` on responses
-- ETLs in v14 will be required to declare Named Schemas, single schema support will be removed
-- The Minio Legacy Store will be removed in V14 - Ensure you have migrated to Garage before updating to v14.
-- CoreEntity single external ID support will be removed in v14 - ensure you have migrated to multi-system external IDs before updating to v14.
-- The `GET /api/fonts/:fontstack/:start-:end.pbf` glyph endpoint is deprecated and will be removed in v14 - the web app now draws labels from bundled font files via the style `font-faces` property
-- The `GET /api/basemap/:basemapid/tiles` and `GET /api/basemap/:basemapid/tiles/:z/:x/:y` proxy routes are deprecated and will be removed in v14 - basemap TileJSON and tiles are served by the PMTiles tile server at `/tiles/basemap/:basemapid/tiles[/:z/:x/:y]`
+- The chat interfaces used by the CloudTAK <= 14.0 web & mobile UI are deprecated and will be removed in v15 - clients must be updated before then
+    - The `/api/profile/chatroom` routes - use `/api/chatroom`
+    - Sending 1:1 chat as a `chat` WebSocket message - use `POST /api/chatroom/:chatroom/message`, Mission Chat is not affected
+    - The `chat` WebSocket event and `chat:receipt` for Chatroom messages - use `chatroom:message` & `chatroom:message:update`
 
 ### Beta Notice
 
@@ -37,6 +34,67 @@
 - :bug: Make `retention::replay::enabled` opt-in by default, consistent with the other retention tasks (previously defaulted to enabled)
 - :bug: Fix double-posted `Feature_Archived_Removed` worker message when deleting an archived CONNECTION-origin feature
 - :bug: Ensure the Media Server admin config UI keeps the legacy `media::url` key in sync with `media::public_url` when saved, instead of leaving it stale
+
+### v14.4.0 - 2026-11-26
+
+- :tada: Only one session of a user broadcasts their location - the server picks the browser, iOS or Android session with the best position, so the marker no longer jumps between devices. The GPS panel shows which device is sharing and offers `Take over` - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2051 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1883
+- :tada: A user's other sessions stay on the map as plain markers named after the device they are running on - Closes: https://github.com/dfpc-coe/CloudTAK/issues/1775
+- :tada: The map centres on the user's location on launch and on return to the foreground, then follows it while it stays near the centre of the view. Panning away releases the follow and the locate button restores it - Closes: https://github.com/dfpc-coe/CloudTAK/issues/1434
+- :rocket: The follow rotates the map to the device compass when one is available, and the rotation now glides between compass readings instead of stepping
+- :rocket: A session without a GPS fix or manual location still registers with the TAK Server at `0,0`, but no longer overrides a position reported by another of the user's sessions
+- :bug: Allow the public `login::*` config keys to be read without credentials so custom login page branding is applied again - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2063
+- :bug: Numeric inputs for sensor range & azimuth, basemap update frequency and composite layer opacity no longer store an empty or non-numeric value
+- :arrow_up: Update `@tak-ps/vue-tabler` to `6.0.0`
+
+### v14.3.0 - 2026-11-26
+
+- :tada: Introduce Tauri Beta which will replace the original CloudTAK-Native for desktop use
+- :rocket: Add 3rd state to show that the app is connecting
+
+### v14.2.0 - 2026-11-25
+
+- :tada: Plugins can now be loaded at runtime, including on iOS & Android, instead of being compiled into the web build. Plugins are in beta and the plugin API may change between releases
+- :tada: Add a `Plugins` page under `Settings` where a user chooses which enabled plugins to load. A loaded plugin is stored on the device after a confirmation prompt, is loaded again on every start, including offline, and is removed if an administrator disables or deletes it
+- :tada: Administrators upload a plugin as a single `.tar.gz` containing `manifest.json` & `index.js` via `POST /api/plugin/bundle`, which creates the plugin named in the manifest or replaces its current version. The manifest carries the name, version, `sha256` of `index.js` and optional description, author, license, homepage & logo
+- :rocket: `POST /api/plugin` and `POST /api/plugin/:plugin/bundle` are removed in favour of `POST /api/plugin/bundle`, and `PATCH /api/plugin/:plugin` now only enables or disables a plugin
+- :rocket: Plugin names must now be unique - existing duplicates have their id appended by the migration
+- :rocket: Allow `blob:` in the `script-src` Content Security Policy so stored plugin bundles can be imported
+- :tada: Menus on mobile can be dragged down by their header to any height and dismissed with a swipe. A flick carries the menu to half height or back to full, the map behind a shortened menu stays interactive, and the menu fades out as it is swiped closed
+- :arrow_up: Update `@tak-ps/vue-tabler` to `5.14.0` for swipeable modals
+
+### v14.1.1 - 2026-11-24
+
+- :rocket: Allow plugins to style breadcrumb history points
+- :bug: Add `key` to LayerTaskUpdateModal to ensure mass updates succeed - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2068
+- :bug: Ensure styles array is reset on any basemap change - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2066
+
+### v14.1.0 - 2026-11-24
+
+- :tada: Chatrooms are now stored by CloudTAK and shared by their members instead of mirrored per user from GeoChat - users of the same server message each other directly, everyone else is reached through GeoChat on the TAK Server - Ref: https://github.com/dfpc-coe/CloudTAK/issues/1147
+- :tada: Create Groups, manage their members, mute Chatrooms, reply to, edit, delete, react to & search messages and page through history
+- :rocket: Chat is sent over `POST /api/chatroom/:chatroom/message` and received as `chatroom:message` & `chatroom:message:update` WebSocket events - the `/api/chatroom` routes replace `/api/profile/chatroom`
+- :rocket: The `/api/profile/chatroom` routes, 1:1 chat sent over the WebSocket and the `chat` & `chat:receipt` WebSocket events keep working for clients on the CloudTAK <= 14.0 UI - deprecated, to be removed in v15
+- :bug: The sender of a GeoChat is resolved from its remarks source & event UID as ATAK does, a 1:1 chat addressed to its own sender (TAK Aware) is no longer filed as a group and group members are read from `chatgrp` when the hierarchy lists none
+- :arrow_up: Update `@tak-ps/node-cot` to `14.61.0`
+
+### v14.0.1 - 2026-11-23
+
+- :bug: Fix issue where Data Sync add content would race the content itself, resulting in data sync content potentially being added to the personal feature store - Closes: https://github.com/dfpc-coe/CloudTAK/issues/1813 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1882
+- :rocket: UI Improvements for point dropper - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2061
+- :rocket: Allow PATCHing admin incoming/outgoing config - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2042
+
+### v14.0.0 - 2026-11-22
+
+> [!WARNING]
+> This release requires ETLs to be on ETL-Base v11 or higher
+> Minio Docker must be migrated to garage before upgrading to v14
+
+- :rocket: **Breaking** Remove the `GET /api/search/reverse/:long/:lat` endpoint - use the per-type `GET /api/search/reverse/:long/:lat/<sun|magnetic|weather|reverse|elevation>` endpoints
+- :rocket: **Breaking** Remove the `GET /api/fonts/:fontstack/:start-:end.pbf` glyph endpoint and the bundled API glyph files - the web app draws labels from bundled font files via the style `font-faces` property and no longer caches glyphs in the service worker
+- :rocket: **Breaking** Remove the `GET /api/basemap/:basemapid/tiles` and `GET /api/basemap/:basemapid/tiles/:z/:x/:y` proxy routes along with the API side tile proxying code - basemap TileJSON and tiles are served by the PMTiles tile server at `/tiles/basemap/:basemapid/tiles[/:z/:x/:y]`, the web app resolves `/api/basemap/:id/tiles` overlay URLs against the tile server
+- :rocket: **Breaking** Remove the deprecated `external_id` string from CoreEvent & CoreDevice requests & responses - send `external_id: { system, value }` and read `external_ids`; Layer Maps saved with the pre-system bare string `external_id` form are no longer accepted
+- :rocket: **Breaking** Task Capabilities must declare Named Output schemas - a Task returning a single unnamed Output schema is rejected with a 400
+- :rocket: **Breaking** Remove the legacy MinIO store - the `minio-legacy` & `migrate` Docker Compose services and `./cloudtak.sh migrate-store` are gone, `start` & `update` refuse to run while `.docker-store` exists until it is migrated with a v13 checkout
 
 ### v13.128.0 - 2026-11-22
 
