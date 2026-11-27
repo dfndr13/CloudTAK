@@ -2468,5 +2468,10 @@
         "body": false,
         "query": false,
         "res": true
+    },
+    "GET /plugin/air-aware/sfra": {
+        "body": false,
+        "query": false,
+        "res": true
     }
 }
