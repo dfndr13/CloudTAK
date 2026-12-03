@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ImportControl, { ImportSourceEnum } from '../../common/control/import.js';
 import type ConfigStateful from '../config.js';
-import Recorder from './replay-recorder.js';
 import Modeler from '@openaddresses/batch-generic';
 import { Connection } from '../../common/schema.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -142,7 +141,6 @@ export const CONNECTION_LINGER_MS = 60000;
 
 export default class ConnectionPool extends Map<number | string, ConnectionClient> {
     config: ConfigStateful;
-    recorder: Recorder;
     importControl: ImportControl;
     chat: ChatControl;
     closed: boolean;
@@ -169,8 +167,6 @@ export default class ConnectionPool extends Map<number | string, ConnectionClien
         this.config = config;
         this.importControl = new ImportControl(config);
         this.chat = new ChatControl(config);
-
-        this.recorder = new Recorder(config);
 
         this.pingInterval = setInterval(() => this.sendStatus(), 5000);
 
@@ -309,16 +305,9 @@ export default class ConnectionPool extends Map<number | string, ConnectionClien
     async cots(
         conn: ConnectionConfig,
         cots: CoT[],
-        opts: { replay?: boolean; excludeSession?: string } = {},
+        opts: { excludeSession?: string } = {},
     ) {
         try {
-            // Replayed CoTs (opts.replay) are a rewritten-timestamp preview of
-            // already-recorded history, not new live traffic - never feed them
-            // back into a concurrently active recording of a *different*
-            // session, or a recording would end up with looped-back playback
-            // data instead of what's actually happening live.
-            if (this.recorder.active() && !opts.replay) await this.recorder.record(conn, cots);
-
             if (conn instanceof ProfileConnConfig) {
                 for (const cot of cots) {
                     // While I am reluncant to override user-intent, client's don't necessarily
@@ -340,12 +329,6 @@ export default class ConnectionPool extends Map<number | string, ConnectionClien
                     const missionChat = isMissionChat(feat);
 
                     const profileChat = conn instanceof ProfileConnConfig && !!feat.properties?.chat && (!!receiptStatus || !missionChat);
-
-                    // Always set explicitly (not just when true): the client merges
-                    // updated properties onto the stored feature (Object.assign), so an
-                    // omitted key here would let a stale `replay: true` from an earlier
-                    // playback survive on a CoT UID that's now genuinely live.
-                    (feat.properties as Record<string, unknown>).replay = opts.replay === true;
 
                     try {
                         if (conn instanceof ProfileConnConfig && feat.properties && feat.properties.chat && (receiptStatus || !missionChat)) {

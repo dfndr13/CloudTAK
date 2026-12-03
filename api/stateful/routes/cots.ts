@@ -20,7 +20,6 @@ export default async function router(schema: Schema, config: ConfigStateful) {
             broadcast: Type.Optional(Type.Boolean()),
             ensureProfile: Type.Optional(Type.Boolean()),
             ifPooled: Type.Optional(Type.Boolean()),
-            replay: Type.Optional(Type.Boolean()),
             confirm: Type.Optional(Type.Boolean()),
             selfLocation: Type.Optional(Type.Object({
                 session: Type.Optional(Type.String()),
@@ -44,7 +43,6 @@ export default async function router(schema: Schema, config: ConfigStateful) {
                 broadcast: req.body.broadcast,
                 ensureProfile: req.body.ensureProfile,
                 ifPooled: req.body.ifPooled,
-                replay: req.body.replay,
                 confirm: req.body.confirm,
                 selfLocation: req.body.selfLocation,
                 cots: req.body.cots.map((c) => {

@@ -5,7 +5,7 @@ import { tasks, type RetentionTaskConfig } from '../src/tasks.js';
 test('retention tasks are registered', () => {
     assert.deepStrictEqual(
         tasks.map(task => task.name),
-        ['connection-feature', 'chat', 'import', 'feature', 'replay'],
+        ['connection-feature', 'chat', 'import', 'feature'],
     );
 });
 
@@ -18,8 +18,8 @@ test('connection-feature is enabled unless explicitly disabled', () => {
     assert.strictEqual(task.enabled({ 'retention::connection-feature::enabled': false }), false);
 });
 
-test('chat/import/feature/replay are opt-in', () => {
-    for (const name of ['chat', 'import', 'feature', 'replay'] as const) {
+test('chat/import/feature are opt-in', () => {
+    for (const name of ['chat', 'import', 'feature'] as const) {
         const task = tasks.find(t => t.name === name);
         assert.ok(task?.enabled, `${name} should define enabled()`);
 
