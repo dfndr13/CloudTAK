@@ -35,6 +35,50 @@
 - :bug: Fix double-posted `Feature_Archived_Removed` worker message when deleting an archived CONNECTION-origin feature
 - :bug: Ensure the Media Server admin config UI keeps the legacy `media::url` key in sync with `media::public_url` when saved, instead of leaving it stale
 
+### v14.6.1 - 2026-12-01
+
+- :bug: remove video element after stream ends - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2098
+- :rocket: Better video resume if the app is backgrounded and restored
+- :rocket: Use status bar css variable to pad modals - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2095
+- :arrow_up: Update NodeTAK to write fully formed video config to the legacy API - Closes: https://github.com/dfpc-coe/CloudTAK/issues/1347 Closes: github.com/dfpc-coe/CloudTAK/issues/373
+
+### v14.6.0 - 2026-11-30
+
+- :tada: Support child/parent relationships on profile overlays in the API & Database
+- :tada: Allow a user to create a personal live stream to quickly get a video feed populating on the map from an EUD
+- :rocket: Tweak Fav/Star UX for icon selection - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2092 
+- :tada: A live stream is attached to the user's own position report, so anyone who can see the user on the map can open their camera, and is withdrawn when the stream stops
+- :tada: A red `LIVE` map control is shown for as long as the device is streaming and returns to the stream menu
+- :rocket: `POST /api/video/lease` returns the stream & read credentials issued for a `secure` lease instead of the lease as it was before they were generated
+- :rocket: Live stream failures report why the media server could not be reached, refused the stream or timed out instead of a generic connection error
+- :rocket: The iOS & Android apps request microphone access for live stream audio
+- :rocket: The icon picker marks favorite icons with a star in place of a per-icon toggle button
+- :rocket: The Events task uses Node's built in `fs.glob` & `fs.rm` in place of `glob` & `rimraf`, and the Retention task is built with `tsc` in place of `tsup`
+- :arrow_up: Update `@openaddresses/batch-schema` to `10.32.0`
+
+### v14.5.2 - 2026-11-30
+
+- :rocket: If the user is in sticky mode, IE location following, when the user leaves the app, jump back to an updated user location when the user returns. If the user is not in sticky mode, IE they panned to a custom location, jump back to the custom location when the user returns.
+
+### v14.5.1 - 2026-11-29
+
+- :tada: Add a `controls` Plugin API for adding buttons, in shared or separate groups, to the map control column - CloudTAK's own controls now use it
+
+### v14.5.0 - 2026-11-29
+
+- :rocket: Expand the Menu API to allow all options that native menu options use
+- :tada: Add support for automatically converting ESRI Style documents to MapLibre Styles
+
+### v14.4.2 - 2026-11-27
+
+- :rocket: Don't default to compass on when the app first launches
+- :rocket: Allow shared files to access iconsets associated with them automatically
+
+### v14.4.1 - 2026-11-27
+
+- :bug: Logging out always returns to the login page: the device wipe now runs once, behind a `Signing out…` screen, instead of racing a second wipe triggered by the server's session revocation and stranding the user on an unauthenticated map - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2064 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1970 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1889 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1774
+- :bug: An expired or revoked session no longer shows `Maximum call stack size exceeded` on the login page: the Atlas worker handle is kept out of reactive state so tearing down the map cannot recurse - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2014 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1649
+
 ### v14.4.0 - 2026-11-26
 
 - :tada: Only one session of a user broadcasts their location - the server picks the browser, iOS or Android session with the best position, so the marker no longer jumps between devices. The GPS panel shows which device is sharing and offers `Take over` - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2051 Closes: https://github.com/dfpc-coe/CloudTAK/issues/1883

@@ -128,6 +128,14 @@ export const TileJSON = Type.Object({
     }), { description: 'Raster legend entries - a CloudTAK extension to TileJSON' })),
 });
 
+export const BasemapStyle = Type.Object({
+    version: Type.Literal(8),
+    name: Type.Optional(Type.String()),
+    metadata: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    sources: Type.Record(Type.String(), Type.Unknown()),
+    layers: Type.Array(Type.Unknown()),
+}, { description: 'MapLibre Style document' });
+
 export const LayerError = Type.Object({
     error: Type.String(),
     feature: Feature.InputFeature,
@@ -647,6 +655,7 @@ export const ProfileOverlayResponse = createSelectSchema(schemas.ProfileOverlay,
     pos: Type.Integer(),
     frequency: Type.Union([Type.Null(), Type.Integer()]),
     iconset: Type.Union([Type.Null(), Type.String()]),
+    parent: Type.Union([Type.Null(), Type.Integer()]),
     opacity: Type.Number(),
     visible: Type.Boolean(),
     styles: Type.Array(Type.Unknown()),

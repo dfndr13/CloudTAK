@@ -805,6 +805,19 @@ export interface paths {
                                 /** @description CSS color of the legend swatch */
                                 color: string;
                             }[];
+                            /** @description MapLibre Style document */
+                            style?: {
+                                /** @constant */
+                                version: 8;
+                                name?: string;
+                                metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                sources: {
+                                    [key: string]: unknown;
+                                };
+                                layers: unknown[];
+                            };
                         };
                     };
                 };
@@ -54857,7 +54870,7 @@ export interface paths {
                     /** @description Order in which results are returned based on the "sort" query param */
                     order: "asc" | "desc";
                     /** @description No Description */
-                    sort: "id" | "name" | "active" | "username" | "created" | "updated" | "pos" | "type" | "frequency" | "iconset" | "opacity" | "visible" | "token" | "styles" | "mode" | "mode_id" | "url" | "args" | "enableRLS";
+                    sort: "id" | "name" | "active" | "username" | "created" | "updated" | "pos" | "type" | "frequency" | "iconset" | "opacity" | "visible" | "token" | "styles" | "mode" | "mode_id" | "parent" | "url" | "args" | "enableRLS";
                 };
                 header?: never;
                 path?: never;
@@ -54890,6 +54903,7 @@ export interface paths {
                                 styles: unknown[];
                                 mode: string;
                                 mode_id: string | null;
+                                parent: null | number;
                                 url: string;
                                 /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                                 args: {
@@ -54917,6 +54931,7 @@ export interface paths {
                                 styles: unknown[];
                                 mode: string;
                                 mode_id: string | null;
+                                parent: null | number;
                                 url: string;
                                 /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                                 args: {
@@ -55067,6 +55082,8 @@ export interface paths {
                         visible?: boolean;
                         mode: string;
                         mode_id?: string;
+                        /** @description Overlay this overlay is nested under. Overlays nest a single level and children are deleted with their parent */
+                        parent?: null | number;
                         styles?: unknown[];
                         /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                         args?: {
@@ -55101,6 +55118,7 @@ export interface paths {
                             styles: unknown[];
                             mode: string;
                             mode_id: string | null;
+                            parent: null | number;
                             url: string;
                             /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                             args: {
@@ -55384,6 +55402,7 @@ export interface paths {
                                 styles: unknown[];
                                 mode: string;
                                 mode_id: string | null;
+                                parent: null | number;
                                 url: string;
                                 /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                                 args: {
@@ -55510,6 +55529,7 @@ export interface paths {
                             styles: unknown[];
                             mode: string;
                             mode_id: string | null;
+                            parent: null | number;
                             url: string;
                             /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                             args: {
@@ -55660,6 +55680,8 @@ export interface paths {
                         visible?: boolean;
                         url?: string;
                         mode_id?: string;
+                        /** @description Overlay this overlay is nested under. Overlays nest a single level and children are deleted with their parent */
+                        parent?: null | number;
                         styles?: unknown[];
                         /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                         args?: {
@@ -55692,6 +55714,7 @@ export interface paths {
                             styles: unknown[];
                             mode: string;
                             mode_id: string | null;
+                            parent: null | number;
                             url: string;
                             /** @description Query params the client appends to every tile request. A string is a single value, an array is a repeated param */
                             args: {
@@ -59548,7 +59571,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Accept a Group - Groups are not stored, the returned id encodes the displayName so the Group can be addressed on later syncs */
+        /** Create a Group - when Agency provisioning is enabled a Group named <prefix><Agency ID> makes its members Agency Admins, other Groups are not stored and the returned id encodes the displayName so the Group can be addressed on later syncs */
         post: {
             parameters: {
                 query?: never;
@@ -59931,7 +59954,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Delete a Group */
+        /** Delete a Group - an Agency Group releases its Agency Admins */
         delete: {
             parameters: {
                 query?: never;
