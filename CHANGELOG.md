@@ -25,7 +25,7 @@
 ### Pending Release
 
 - :arrow_up: Merge upstream v14.6.1 into the fork (fork changes kept: media URL split, video fixes, 2 Minutes stale option, built-in plugins)
-- :tada: Replace the built-in Replay v1 with the Replay v2.0.0 plugin (`app/plugins/replay` + `api/stateless/routes/plugin-replay.ts`). Pick a date and times and Play straight from TAK Server's history (everything the user can see or one Data Sync); Save copies the window into Replay's tables, kept until deleted; Features history from a `replay_shape_history` table; files named after the recording (KMZ, CSV, Replay file). Replay no longer patches any core CloudTAK file
+- :tada: Replace the built-in Replay v1 with the Replay v2.0.0 plugin (`app/plugins/replay` + `api/stateless/routes/plugin-replay.ts`). Pick a date and times and Play straight from TAK Server's history (everything the user can see or one Data Sync); Save copies the window into Replay's tables, kept until deleted; Features history from a `replay_shape_history` table; files named after the recording (KMZ with planes at their height and drones above takeoff, CSV, Replay file). Replay no longer patches any core CloudTAK file
 - :rocket: Hovering an aircraft shows its details, trail popups show altitude, and the Breadcrumb menu has a Clear Trail button
 - :rocket: Draw breadcrumb trails as a solid line with no visible point markers; hovering or clicking along the trail still shows each report
 - :rocket: Add a 30 Minutes window to Load History on a feature breadcrumb
