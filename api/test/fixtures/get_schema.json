@@ -2414,6 +2414,11 @@
         "query": false,
         "res": true
     },
+    "GET /replay/mission-uids": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
     "GET /replay/recordings": {
         "body": false,
         "query": false,

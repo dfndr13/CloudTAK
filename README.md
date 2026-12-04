@@ -42,7 +42,7 @@ CloudTAK and the plugin are both AGPL-3.0, so if you run a modified copy on a se
 
 This fork includes the [Replay plugin](https://github.com/dfndr13/cloudtak-replay-plugin) v2 as a tracked copy: the web plugin in `app/plugins/replay` and its server route in `api/stateless/routes/plugin-replay.ts`. It changes no core CloudTAK file, so upstream merges need nothing special for it.
 
-- **Recordings:** a name, a start and end date and time, and everything the recorder's channels see or one Data Sync. The API copies the window from TAK Server's history hour by hour into `replay_recording` / `replay_recording_part`, kept 14 days after the end time.
+- **Play and Save:** pick a date, From and To, and everything you can see or one Data Sync; the browser plays it straight from TAK Server's history (`GET /api/replay/mission-uids` filters a Data Sync). **Save** copies the same window hour by hour into `replay_recording` / `replay_recording_part`, kept until someone deletes it.
 - **Only archived data:** TAK Server stores a CoT only if its input or data feed has Archive on, so feeds with Archive off can't be recorded. There is no single-channel option: TAK's history API doesn't say which channel a CoT came on.
 - **Features:** a trigger on `profile_features` copies every saved version into `replay_shape_history`. It never blocks a save; old rows are cleaned up after 180 days by default.
 - **Updating:** take new versions from the plugin repo, not from the TAK Portal marketplace.
