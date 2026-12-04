@@ -2414,6 +2414,36 @@
         "query": false,
         "res": true
     },
+    "GET /replay/recordings": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /replay/recordings": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "PATCH /replay/recordings/:id": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /replay/recordings/:id": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /replay/recordings/:id/parts": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /replay/recordings/:id/parts/:seq": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
     "PUT /replay/settings": {
         "body": true,
         "query": false,

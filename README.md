@@ -38,6 +38,15 @@ This fork builds the [location search plugin](https://github.com/dfndr13/cloudta
 
 CloudTAK and the plugin are both AGPL-3.0, so if you run a modified copy on a server other people use, you must offer them the source of your version. OpenStreetMap-based packs have their own credit and sharing terms, covered in the plugin README. This is general information, not legal advice.
 
+## Fork notes: Replay
+
+This fork includes the [Replay plugin](https://github.com/dfndr13/cloudtak-replay-plugin) v2 as a tracked copy: the web plugin in `app/plugins/replay` and its server route in `api/stateless/routes/plugin-replay.ts`. It changes no core CloudTAK file, so upstream merges need nothing special for it.
+
+- **Recordings:** a name, a start and end date and time, and everything the recorder's channels see or one Data Sync. The API copies the window from TAK Server's history hour by hour into `replay_recording` / `replay_recording_part`, kept 14 days after the end time.
+- **Only archived data:** TAK Server stores a CoT only if its input or data feed has Archive on, so feeds with Archive off can't be recorded. There is no single-channel option: TAK's history API doesn't say which channel a CoT came on.
+- **Features:** a trigger on `profile_features` copies every saved version into `replay_shape_history`. It never blocks a save; old rows are cleaned up after 180 days by default.
+- **Updating:** take new versions from the plugin repo, not from the TAK Portal marketplace.
+
 ## Fork notes: still-image camera links
 
 Some camera feeds, such as state DOT snapshot cameras, publish a still picture instead of a video stream. When a CoT's `__video` `url` points at a picture (jpg, png and other image links), stock CloudTAK's radial play button opens nothing, because the player only plays streams. In this fork, `app/src/components/CloudTAK/util/FloatingVideo.vue` shows the picture in the same video pane instead:
