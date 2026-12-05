@@ -6,6 +6,7 @@ import FeatureHistory from '../../base/feature-history.ts';
 import COT from '../../base/cot.ts';
 import type { Feature } from '../../types.ts';
 import type { useMapStore } from '../map.ts';
+import { DrawToolMode } from './draw.ts';
 import type { HistoryChangeBody } from '../../utils/events.ts';
 import router from '../../router.ts';
 
