@@ -99,7 +99,9 @@ describe('altitude and aircraft popups', () => {
 
     it('only treats air tracks as aircraft', () => {
         for (const type of ['a-n-A-C-F', 'a-f-A-M-H-Q', 'a-n-A-C-F-q', 'a-u-A']) expect(isAircraftType(type)).toBe(true);
-        for (const type of ['a-f-G-U-C', 'a-f-G-E-V-A', 'u-d-f', 'b-m-p-s-m', undefined]) expect(isAircraftType(type)).toBe(false);
+        for (const type of ['a-f-G-U-C', 'a-f-G-E-V-A', 'u-d-f', 'b-m-p-s-m', undefined, '10031000001211000000', '1004010000']) expect(isAircraftType(type)).toBe(false);
+        // The live stream carries 2525D/E SIDCs: symbol set 01 = Air
+        expect(isAircraftType('10040100001201000000')).toBe(true);
     });
 
     it('adds escaped remarks to the aircraft popup', () => {

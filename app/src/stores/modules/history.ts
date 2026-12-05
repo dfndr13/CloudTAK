@@ -210,9 +210,15 @@ export function defaultPopup(
     return lines.join('');
 }
 
-/** CoT air tracks only: `a-<affiliation>-A` and anything beneath it */
+/**
+ * Air tracks only: a CoT type `a-<affiliation>-A` and anything beneath it, or
+ * the 20 digit 2525D/E SIDC CloudTAK stores instead on the live stream (since
+ * v14), whose symbol set (digits 5-6) is 01 = Air
+ */
 export function isAircraftType(type: unknown): boolean {
-    return typeof type === 'string' && /^a-[^-]+-A(-|$)/.test(type);
+    if (typeof type !== 'string') return false;
+    if (/^a-[^-]+-A(-|$)/.test(type)) return true;
+    return /^\d{20}$/.test(type) && type.slice(4, 6) === '01';
 }
 
 /** The trail popup for a live aircraft, plus its remarks */
