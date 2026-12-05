@@ -1,5 +1,5 @@
 import { Static, Type } from '@sinclair/typebox';
-import { BasemapProtocol, TileJSONActions } from '../lib/interface-basemap.js';
+import { BasemapProtocol } from '../lib/interface-basemap.js';
 import { fromProtocol } from '../lib/factory-basemap.js';
 import { basemapTileJSON, profileAssetTileJSON } from '../lib/tilejson.js';
 import type ConfigStateless from '../config.js';
@@ -9,10 +9,10 @@ import Err from '@openaddresses/batch-error';
 import Auth, { AuthUser } from '../../common/auth.js';
 import { BasemapTerrain_Encoding } from '../../common/enums.js';
 import { ProfileOverlay } from '../../common/schema.js';
-import { StandardResponse, ProfileOverlayResponse, BasemapArgs } from '../../common/types.js';
+import { StandardResponse, ProfileOverlayResponse, BasemapArgs, TileJSONActions } from '../../common/types.js';
 import ConnectionEvents, { ConnectionEventDataType, ConnectionEventAction } from '../lib/connection-events.js';
 import { sql } from 'drizzle-orm';
-import * as Default from '../lib/limits.js';
+import * as Default from '../lib/constants.js';
 
 // Upstream documents vary in shape: only `tiles` is required. Response validation strips unlisted keys.
 const OverlayTileJSON = Type.Object({

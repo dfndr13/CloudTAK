@@ -1,7 +1,7 @@
 {
     "name": "@tak-ps/CloudTAK.api",
     "type": "module",
-    "version": "14.6.1",
+    "version": "14.10.0",
     "description": "Facilitate ETL operations to bring non-TAK sources into a TAK Server",
     "main": "index.js",
     "scripts": {
@@ -55,7 +55,7 @@
         "@sinclair/typebox": "^0.34.52",
         "@tak-ps/etl": "^11.3.0",
         "@tak-ps/node-cot": "^14.61.0",
-        "@tak-ps/node-safeurl": "^1.5.0",
+        "@tak-ps/node-safeurl": "^1.10.0",
         "@tak-ps/node-tak": "^12.39.1",
         "@turf/bbox": "^7.1.0",
         "@turf/bbox-polygon": "^7.2.0",
@@ -82,6 +82,7 @@
         "pg": "^8.8.0",
         "qr-image": "^3.2.0",
         "sanitize-html": "^2.17.0",
+        "semver": "^7.8.6",
         "semver-sort": "^1.0.0",
         "sharp": "^0.35.0",
         "spritesmith": "^3.4.1",
@@ -107,6 +108,7 @@
         "@types/pg": "^8.6.6",
         "@types/qr-image": "^3.2.9",
         "@types/sanitize-html": "^2.16.0",
+        "@types/semver": "^7.8.0",
         "@types/semver-sort": "^0.0.5",
         "@types/sinon": "^22.0.0",
         "@types/spritesmith": "^3.4.5",
