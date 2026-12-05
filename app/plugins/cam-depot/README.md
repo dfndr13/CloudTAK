@@ -78,6 +78,19 @@ The installer only changes files, and each step is skipped if it's already done,
 
 You can also install or update it from the TAK Portal CloudTAK Marketplace: it runs this same `install.sh`, then rebuilds CloudTAK.
 
+## Phone apps (iOS and Android)
+
+The CloudTAK phone apps run CloudTAK's own build, so a plugin built into your server's web app is not in them. Cam Depot also comes as an uploaded plugin bundle (CloudTAK v14.2+ runtime plugins) for the apps:
+
+1. Install Cam Depot on the server first (above): the bundle uses its server routes.
+2. Build the file: `npm install && npm run bundle` makes `release/cam-depot-<version>.tar.gz` (Node 24+). Release pages carry it ready-made.
+3. CloudTAK admin: **Admin -> Config -> Plugins**, upload the file and enable it.
+4. On the phone: **Settings -> Plugins**, load Cam Depot.
+
+Don't load the bundle in a web browser on a server that has Cam Depot built in: you would get it twice.
+
+In the apps, video opens in CloudTAK's own video pane as on the web. The apps' video pane has no picture patch, so pictures open in Cam Depot's own picture pane (refreshed every 15 s through CloudTAK's image proxy), also when a camera is opened with the radial play button.
+
 ## Repository layout
 
 | Path | Installed to |
@@ -86,10 +99,30 @@ You can also install or update it from the TAK Portal CloudTAK Marketplace: it r
 | `server/plugin-cam-depot.ts` | `api/stateless/routes/plugin-cam-depot.ts` |
 | `patches/floating-video-stills.patch` | applied to `app/src/components/CloudTAK/util/FloatingVideo.vue` |
 | `install.sh` | run once per CloudTAK checkout |
+| `plugin/bundle.ts`, `vite.bundle.config.ts`, `scripts/bundle.mjs` | build the phone-app bundle (`npm run bundle`) |
 
 ## Changes
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
+
+### v1.2.0
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**New**
+- Cam Depot for the CloudTAK phone apps: an uploaded plugin bundle (`release/cam-depot-<version>.tar.gz`, `npm run bundle`). Pictures open in Cam Depot's own picture pane there, also from the radial play button.
+
+**Maintenance**
+- The plugin no longer imports CloudTAK's own source files: server address, login token, map and floating panes are read from CloudTAK at run time (`plugin/lib/host.ts`), and the menu frame is a copy (`plugin/lib/vendor/MenuTemplate.vue`). The web plugin works as before, picture patch included.
+- The build check also builds the bundle.
+
+**Tested**
+- Clean CloudTAK v14.4.0 and v14.9.0 with `install.sh`: picture patch applies; plugin step, app lint, vue-tsc and vite build (Cam Depot in the bundle), API OXLint and tsc pass.
+- `npm run bundle` builds `release/cam-depot-<version>.tar.gz` (manifest.json + index.js).
+
+**Upgrade notes**
+- Web: nothing special (re-run `install.sh` and rebuild as usual).
+- Phone apps: upload `cam-depot-1.2.0.tar.gz` from this release (see Phone apps above).
 
 ### v1.1.3
 

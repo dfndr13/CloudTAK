@@ -364,7 +364,7 @@
                     <TablerIconButton
                         v-if='cam.still'
                         title='Show picture'
-                        @click.stop='openCamera(pinia, cam, "still")'
+                        @click.stop='openCamera(cam, "still")'
                     >
                         <IconPhoto
                             :size='20'
@@ -374,7 +374,7 @@
                     <TablerIconButton
                         v-if='cam.video'
                         title='Play live video'
-                        @click.stop='openCamera(pinia, cam, "video")'
+                        @click.stop='openCamera(cam, "video")'
                     >
                         <IconPlayerPlay
                             :size='20'
@@ -497,8 +497,6 @@
 
 <script setup lang='ts'>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { getActivePinia } from 'pinia';
-import type { Pinia } from 'pinia';
 import {
     TablerAlert,
     TablerIconButton,
@@ -508,8 +506,8 @@ import {
     TablerToggle,
 } from '@tak-ps/vue-tabler';
 import { IconChevronDown, IconChevronUp, IconPhoto, IconPlayerPlay, IconStar, IconStarFilled } from '@tabler/icons-vue';
-import MenuTemplate from '../../src/components/CloudTAK/util/MenuTemplate.vue';
-import { useMapStore } from '../../src/stores/map.ts';
+import MenuTemplate from './lib/vendor/MenuTemplate.vue';
+import { mapStore as hostMapStore } from './lib/host.ts';
 import {
     state, loadCameras, savePrefs, sync, passesFilter, countyKey, camerasChanged,
     isFavorite, toggleFavorite, cameraForFavorite, searchOtherStates,
@@ -522,8 +520,7 @@ import { VERSION } from './version.ts';
 const LIST_LIMIT = 200;
 const BIG_SELECTION = 5000;
 
-const pinia = getActivePinia() as Pinia;
-const mapStore = useMapStore();
+const mapStore = hostMapStore();
 
 const filter = ref('');
 const picking = ref(false);
@@ -623,7 +620,7 @@ async function openFavorite(fav: Favorite): Promise<void> {
     mapStore.map.flyTo({ center: [fav.lon, fav.lat], zoom: Math.max(mapStore.map.getZoom(), 12) });
     try {
         const cam = await cameraForFavorite(fav);
-        if (cam) openCamera(pinia, cam);
+        if (cam) openCamera(cam);
         else state.error = `${fav.name} is no longer in the camera catalog`;
     } catch (err) {
         state.error = err instanceof Error ? err.message : String(err);
@@ -695,13 +692,13 @@ const shown = computed(() => matched.value.slice(0, LIST_LIMIT));
 
 function goTo(cam: Camera): void {
     mapStore.map.flyTo({ center: [cam.lon, cam.lat], zoom: Math.max(mapStore.map.getZoom(), 12) });
-    openCamera(pinia, cam);
+    openCamera(cam);
 }
 
 
 watch(() => state.visible, async () => {
     savePrefs();
-    await syncCots(pinia);
+    await syncCots();
 });
 
 watch(() => state.onScreen, savePrefs);

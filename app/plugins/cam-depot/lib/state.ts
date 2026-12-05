@@ -2,7 +2,7 @@
  * Cam Depot for CloudTAK - shared state and camera loading
  */
 import { reactive } from 'vue';
-import { std, stdurl } from '../../../src/std.ts';
+import { std, stdurl } from './host.ts';
 
 export type Camera = {
     id: string;

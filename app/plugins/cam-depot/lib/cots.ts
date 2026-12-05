@@ -9,10 +9,7 @@
  * camera reload.
  */
 import { reactive } from 'vue';
-import type { Pinia } from 'pinia';
-import { useMapStore } from '../../../src/stores/map.ts';
-import { db as localDb } from '../../../src/database.ts';
-import type { InputFeature } from '../../../src/types.ts';
+import { hostApi, mapStore } from './host.ts';
 import { state, passesFilter } from './state.ts';
 import type { Camera } from './state.ts';
 import { videoUrl } from './open.ts';
@@ -46,6 +43,9 @@ function remarks(camera: Camera, status: string): string {
     return lines.join('\n');
 }
 
+/** A CoT feature as CloudTAK's feature store takes it */
+type InputFeature = Record<string, unknown> & { id: string };
+
 function feature(camera: Camera, now: Date): InputFeature | null {
     const url = camera.video ? videoUrl(camera) : camera.still;
     if (!url) return null;
@@ -72,12 +72,12 @@ function feature(camera: Camera, now: Date): InputFeature | null {
             video: { url },
         },
         geometry: { type: 'Point', coordinates: [camera.lon, camera.lat] },
-    } as InputFeature;
+    };
 }
 
 /** Big selections: the cameras in (or near) the map view, nearest the centre first, up to the cap */
-function nearView(pinia: Pinia, cameras: Camera[]): Camera[] {
-    const map = useMapStore(pinia).map;
+function nearView(cameras: Camera[]): Camera[] {
+    const map = mapStore().map;
     if (!map) return cameras.slice(0, MARKER_CAP);
 
     const b = map.getBounds();
@@ -99,20 +99,20 @@ function nearView(pinia: Pinia, cameras: Camera[]): Camera[] {
  * full = re-add every marker (new data); otherwise only add what is missing
  * (the map moved and only some cameras are shown).
  */
-export async function syncCots(pinia: Pinia, full = true): Promise<void> {
-    const db = useMapStore(pinia).worker.db;
+export async function syncCots(full = true): Promise<void> {
+    const db = mapStore().worker.db;
     const keep = new Set<string>();
 
     let cameras = state.visible ? state.cameras.filter(passesFilter) : [];
     view.total = cameras.length;
     view.limited = cameras.length > MARKER_CAP;
-    if (view.limited) cameras = nearView(pinia, cameras);
+    if (view.limited) cameras = nearView(cameras);
 
     const now = new Date();
     for (const camera of cameras) {
         const feat = feature(camera, now);
         if (!feat) continue;
-        const uid = feat.id as string;
+        const uid = feat.id;
         keep.add(uid);
         if (!full && drawn.has(uid)) continue;
         try {
@@ -124,42 +124,43 @@ export async function syncCots(pinia: Pinia, full = true): Promise<void> {
 
     drawn = keep;
     view.drawn = keep.size;
-    await removeCots(pinia, keep);
+    await removeCots(keep);
 }
 
 /** The map moved: redraw only when big selections limit the markers to the view */
-export async function viewChanged(pinia: Pinia): Promise<void> {
-    if (view.limited && state.visible) await syncCots(pinia, false);
+export async function viewChanged(): Promise<void> {
+    if (view.limited && state.visible) await syncCots(false);
 }
 
 /** Redraw only the given cameras (their online/offline status changed) */
-export async function updateCots(pinia: Pinia, cameras: Camera[]): Promise<void> {
+export async function updateCots(cameras: Camera[]): Promise<void> {
     if (!state.visible) return;
-    const db = useMapStore(pinia).worker.db;
+    const db = mapStore().worker.db;
     const now = new Date();
 
     for (const camera of cameras) {
         const feat = feature(camera, now);
         if (!feat) continue;
         // Big selections: leave cameras outside the drawn set to the next view redraw
-        if (view.limited && !drawn.has(feat.id as string)) continue;
+        if (view.limited && !drawn.has(feat.id)) continue;
         try {
             if (passesFilter(camera)) {
                 await db.add(feat, { skipSave: true });
             } else {
                 // e.g. a camera went offline while "Video" is the filter
-                await db.remove(feat.id as string, { skipNetwork: true });
+                await db.remove(feat.id, { skipNetwork: true });
             }
         } catch { /* try again on the next change */ }
     }
 }
 
 /** Remove our markers (including ones left from an earlier page load), except the ids in keep */
-export async function removeCots(pinia: Pinia, keep: Set<string> = new Set()): Promise<void> {
-    const db = useMapStore(pinia).worker.db;
+export async function removeCots(keep: Set<string> = new Set()): Promise<void> {
+    const db = mapStore().worker.db;
     let ids: string[] = [];
     try {
-        ids = await localDb.feature.where('id').startsWith(UID_PREFIX).primaryKeys();
+        const found = await hostApi().feature.list({ filter: (f) => String(f.id).startsWith(UID_PREFIX) });
+        ids = found.map((f) => String(f.id));
     } catch { /* local store unavailable */ }
 
     for (const uid of ids) {

@@ -11,12 +11,13 @@
  */
 import type { App } from 'vue';
 import { markRaw } from 'vue';
-import type { PluginAPI, PluginInstance, MenuItemConfig } from '../../plugin.ts';
+import type { PluginAPI, PluginInstance, MenuItemConfig } from '@tak-ps/cloudtak';
 import { IconVideo } from '@tabler/icons-vue';
 import CamDepotPanel from './CamDepotPanel.vue';
 import { loadCameras, onCamerasChanged, onStatusChanged, refreshStatus, state } from './lib/state.ts';
 import { syncCots, updateCots, viewChanged } from './lib/cots.ts';
-import { useMapStore } from '../../src/stores/map.ts';
+import { initHost, mapStore, setHost } from './lib/host.ts';
+import { isBundle, watchStills } from './lib/open.ts';
 
 const MENU_KEY = 'plugin-cam-depot';
 const ROUTE_NAME = 'home-menu-cam-depot';
@@ -30,19 +31,22 @@ export default class CamDepotPlugin implements PluginInstance {
     statusTimer: ReturnType<typeof setInterval> | null = null;
     unlisten: (() => void) | null = null;
     unlistenStatus: (() => void) | null = null;
+    unwatchStills: (() => void) | null = null;
     moveTimer: ReturnType<typeof setTimeout> | undefined;
     onMove = (): void => {
         // Wait for the map to settle before redrawing
         if (this.moveTimer) clearTimeout(this.moveTimer);
-        this.moveTimer = setTimeout(() => { void viewChanged(this.api.pinia); }, 400);
+        this.moveTimer = setTimeout(() => { void viewChanged(); }, 400);
     };
 
     constructor(api: PluginAPI) {
         this.api = api;
+        setHost(api);
     }
 
     static async install(app: App, api: PluginAPI): Promise<CamDepotPlugin> {
         void app;
+        setHost(api);
         api.routes.add(
             { path: 'cam-depot', name: ROUTE_NAME, component: CamDepotPanel },
             'home-menu'
@@ -51,6 +55,9 @@ export default class CamDepotPlugin implements PluginInstance {
     }
 
     async enable(): Promise<void> {
+        setHost(this.api);
+        await initHost();
+
         this.api.menu.add({
             key: MENU_KEY,
             label: 'Cam Depot',
@@ -60,12 +67,19 @@ export default class CamDepotPlugin implements PluginInstance {
             icon: markRaw(IconVideo) as unknown as MenuItemConfig['icon'],
         });
 
-        this.unlisten = onCamerasChanged(() => { void syncCots(this.api.pinia); });
-        this.unlistenStatus = onStatusChanged((cameras) => { void updateCots(this.api.pinia, cameras); });
+        this.unlisten = onCamerasChanged(() => { void syncCots(); });
+        this.unlistenStatus = onStatusChanged((cameras) => { void updateCots(cameras); });
 
         try {
-            useMapStore(this.api.pinia).map.on('moveend', this.onMove);
+            mapStore().map.on('moveend', this.onMove);
         } catch { /* map not ready: big selections redraw on the next camera reload */ }
+
+        // Phone apps: pictures opened by the radial play button go to Cam Depot's picture pane
+        if (isBundle()) {
+            try {
+                this.unwatchStills = watchStills();
+            } catch { /* panes not ready: the Cam Depot panel still opens pictures */ }
+        }
 
         // Load in the background; a failure shows in the panel, never blocks the map
         void loadCameras();
@@ -84,12 +98,14 @@ export default class CamDepotPlugin implements PluginInstance {
         this.statusTimer = null;
         if (this.moveTimer) clearTimeout(this.moveTimer);
         try {
-            useMapStore(this.api.pinia).map.off('moveend', this.onMove);
+            mapStore().map.off('moveend', this.onMove);
         } catch { /* map gone */ }
         if (this.unlisten) this.unlisten();
         this.unlisten = null;
         if (this.unlistenStatus) this.unlistenStatus();
         this.unlistenStatus = null;
+        if (this.unwatchStills) this.unwatchStills();
+        this.unwatchStills = null;
         try { this.api.menu.remove(MENU_KEY); } catch { /* ignore */ }
     }
 }
