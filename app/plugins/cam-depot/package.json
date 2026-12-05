@@ -1,6 +1,6 @@
 {
   "name": "cloudtak-plugin-cam-depot",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "private": true,
   "description": "Cam Depot for CloudTAK. Carries the installed version for the TAK Portal CloudTAK Marketplace; nothing is installed from it (keep it equal to version.ts)."
 }

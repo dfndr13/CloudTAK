@@ -55,7 +55,7 @@ Catalog rules (TAKWERX's terms): the catalog is read at most once a day with its
 ## Requirements
 
 - **Pictures need a small CloudTAK change:** the video pane (`app/src/components/CloudTAK/util/FloatingVideo.vue`) showing image links as a refreshing picture through CloudTAK's image proxy. The installer applies it (`patches/floating-video-stills.patch`; already in the `dfndr13/CloudTAK` fork).
-- CloudTAK with the image proxy (`/api/proxy/image`, upstream since October 2026). Tested on v13.121.1, and on clean v13.124.0 and v13.128.0 with the installer.
+- **Minimum CloudTAK: v14.4.0** (no upper limit), declared in `package.json` (`cloudtak.minVersion`). A [build check](.github/workflows/build-check.yml) installs Cam Depot with `install.sh` into the minimum and the latest CloudTAK on every push and daily: it checks the picture patch applied and runs CloudTAK's own build gates.
 - CloudTAK's server needs outbound HTTPS to the catalog and the picture hosts, and CloudTAK's media server needs outbound HTTPS to the stream hosts.
 
 ## Install
@@ -90,6 +90,21 @@ You can also install or update it from the TAK Portal CloudTAK Marketplace: it r
 ## Changes
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
+
+### v1.1.3
+
+Minimum CloudTAK v14.4.0, no upper limit (was: any CloudTAK with the image proxy).
+
+**Maintenance**
+- Minimum CloudTAK declared in `package.json` (`cloudtak.minVersion`), so the TAK Portal CloudTAK Marketplace knows which versions Cam Depot supports.
+- New build check (`.github/workflows/build-check.yml`): on every push, pull request and daily, Cam Depot is installed with `install.sh` into a clean copy of the minimum and the latest CloudTAK. It checks that the picture patch applied (so the play button still shows pictures) and runs CloudTAK's build gates (plugin step, app lint, type check and build, API lint and type check). A failed daily run opens an issue.
+- No change to the plugin itself.
+
+**Tested**
+- Clean CloudTAK v14.9.0 with `install.sh`: picture patch applies (also on v14.6.1); app lint, vue-tsc and vite build (Cam Depot in the bundle); API OXLint and tsc pass.
+
+**Upgrade notes**
+- Nothing special.
 
 ### v1.1.2
 
