@@ -2399,21 +2399,6 @@
         "query": true,
         "res": true
     },
-    "GET /replay/v1/events": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /replay/v1/events/:id": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /replay/v1/convert": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
     "GET /replay/mission-uids": {
         "body": false,
         "query": true,
