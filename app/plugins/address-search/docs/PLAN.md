@@ -238,7 +238,9 @@ at `getBoundingClientRect().bottom + 8` of `.cloudtak-ctrl-group`, reusing core'
 `cloudtak-ctrl-group cloudtak-panel cloudtak-ctrl-btn` classes at `z-index: 4`, and tracking the
 stack with a `ResizeObserver` plus a `MutationObserver`. When core hides the stack (non-Default
 mode) the query returns null and the button hides itself. **Copy this pattern**, with the
-collision fix in §10.
+collision fix in §10. (This fork, Dec 2026: the button is mounted on its own element with
+CloudTAK's app context instead of through `bottomBar.add()`: an item in the bottom bar that renders
+nothing there still makes CloudTAK draw an empty bar at the bottom center of the map.)
 
 ### 8.4 `db.kv` — string values only
 `api/web/src/database.ts:136` defines `DBKV { key: string; value: string }`; `:293` registers

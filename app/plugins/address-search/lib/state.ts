@@ -1,7 +1,7 @@
 /**
  * Module-scoped plugin state — the same reasoning as the measure plugin's lib/state.ts: plugins
  * share one Vite bundle and one runtime, so a module singleton is the simplest way for the
- * bottom-bar toggle, the search bar, and the gear panel to talk to the same Worker client without
+ * map button (toggle), the search bar, and the gear panel to talk to the same Worker client without
  * prop-plumbing through the core component tree.
  *
  * Not covered by this repo's own tsconfig.json (see its `exclude`) — it imports `vue`/`pinia`,

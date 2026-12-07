@@ -1,6 +1,6 @@
 {
     "name": "cloudtak-plugin-address-search",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "CloudTAK plugin: local-first address search over an OpenAddresses-derived pack, with an optional online fallback.",
     "type": "module",
     "private": true,

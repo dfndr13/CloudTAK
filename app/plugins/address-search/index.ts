@@ -4,6 +4,7 @@
  * are built as of Phase 6 (docs/cross-plugin-api.d.ts / docs/CROSS_PLUGIN_API.md).
  */
 import type { App } from 'vue';
+import { createVNode, render } from 'vue';
 import type { PluginAPI, PluginInstance } from '../../plugin.ts';
 import * as state from './lib/state.ts';
 import { SearchWorkerClient } from './lib/worker/worker-client.ts';
@@ -13,7 +14,6 @@ import { syncManagedPacks } from './lib/managed-packs.ts';
 import AddressSearchToggle from './components/AddressSearchToggle.vue';
 import type { SearchOptions, SearchResult } from './lib/search/types.ts';
 
-const BOTTOM_BAR_KEY = 'address-search';
 /** PLAN.md §6's "namespaced id" for the runtime lookup API — same naming style as the `db.kv`
  *  manifest key (lib/core-bridge.ts's `MANIFEST_KV_KEY`), just on `window` instead of `db.kv`,
  *  since a live callable can't be stored as a `db.kv` string. See docs/cross-plugin-api.d.ts. */
@@ -53,6 +53,8 @@ export default class AddressSearchPlugin implements PluginInstance {
     private recheckTimer: ReturnType<typeof setInterval> | null = null;
     private adminSub: { unsubscribe(): void } | null = null;
     private syncing = false;
+    /** Host element for the search button (see enable()). */
+    private toggleHost: HTMLDivElement | null = null;
     private readonly onOnline = (): void => void this.syncPacks();
 
     constructor(api: PluginAPI) {
@@ -74,10 +76,19 @@ export default class AddressSearchPlugin implements PluginInstance {
             return;
         }
 
-        this.api.bottomBar.add({ key: BOTTOM_BAR_KEY, component: AddressSearchToggle });
+        // The button teleports itself next to core's left map controls, so it is mounted on its
+        // own element (with CloudTAK's app context) instead of in the bottom-center plugin bar:
+        // CloudTAK draws that bar whenever it holds an item, and this item shows nothing there,
+        // which left an empty black box at the bottom of the map.
+        this.toggleHost = document.createElement('div');
+        this.toggleHost.className = 'address-search-host';
+        document.body.appendChild(this.toggleHost);
+        const vnode = createVNode(AddressSearchToggle);
+        vnode.appContext = this.api.app._context;
+        render(vnode, this.toggleHost);
 
         // PLAN.md §6: publish the cross-plugin contract. Registered here (not module scope) so
-        // it only exists while the plugin is actually enabled, matching bottomBar/worker lifecycle.
+        // it only exists while the plugin is actually enabled, matching the button/worker lifecycle.
         (window as unknown as Record<string, unknown>)[WINDOW_API_KEY] = {
             search: async (query: string, opts?: SearchOptions) => {
                 const results = (await state.workerClient.value?.search(query, opts)) ?? [];
@@ -143,7 +154,11 @@ export default class AddressSearchPlugin implements PluginInstance {
         this.adminSub?.unsubscribe();
         this.adminSub = null;
         state.isAdmin.value = false;
-        this.api.bottomBar.remove(BOTTOM_BAR_KEY);
+        if (this.toggleHost) {
+            render(null, this.toggleHost);
+            this.toggleHost.remove();
+            this.toggleHost = null;
+        }
 
         delete (window as unknown as Record<string, unknown>)[WINDOW_API_KEY];
         void deleteManifestKv();

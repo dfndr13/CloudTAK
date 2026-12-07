@@ -1,6 +1,6 @@
 <template>
     <!--
-        Registered through api.bottomBar.add(). Teleported to <body> and anchored beneath core's
+        Mounted by index.ts on its own element (not the bottom-center plugin bar). Teleported to <body> and anchored beneath core's
         left-margin control stack, the same spot measure's ruler button anchors to (there's no
         dedicated plugin hook for that stack) — see docs/PLAN.md §8.3.
 

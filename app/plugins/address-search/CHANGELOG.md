@@ -34,6 +34,9 @@ byte-level spec of the `.pack` file this CLI produces.
 - A load that fails part-way no longer leaves its already-downloaded sections behind in IndexedDB.
 - Place-name search ignores text after a comma (a state or county), which isn't part of the name.
 - The cross-plugin API types now document the existing `reference` search option.
+- 0.1.1: the map button no longer sits in CloudTAK's bottom-center plugin bar. It showed nothing
+  there, but CloudTAK still drew the bar, so an empty black box appeared at the bottom of the map.
+  The button is now mounted on its own element and looks and works as before.
 
 ## Status
 
