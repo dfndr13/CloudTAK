@@ -180,10 +180,12 @@ export function historyPointFeature(row: DBFeatureHistory): Feature {
 /**
  * @param typeName Human readable CoT type, as the feature views show it;
  *                 falls back to the raw type code until it is resolved
+ * @param speedUnit The user's Speed Unit setting (CoT speed is always m/s)
  */
 export function defaultPopup(
     row: Pick<DBFeatureHistory, 'callsign' | 'type' | 'time' | 'properties' | 'geometry'>,
-    typeName?: string
+    typeName?: string,
+    speedUnit?: string
 ): string {
     const lines = [
         `<div class='cloudtak-history-popup-title'>${escapeHtml(row.callsign)}</div>`,
@@ -196,7 +198,7 @@ export function defaultPopup(
     const speed = row.properties.speed;
     const course = row.properties.course;
     if (typeof speed === 'number' && Number.isFinite(speed)) {
-        lines.push(`<div>Speed: ${escapeHtml(speed.toFixed(1))} m/s</div>`);
+        lines.push(`<div>Speed: ${escapeHtml(formatSpeed(speed, speedUnit))}</div>`);
     }
     if (typeof course === 'number' && Number.isFinite(course)) {
         lines.push(`<div>Course: ${escapeHtml(Math.round(course))}°</div>`);
@@ -221,8 +223,15 @@ export function isAircraftType(type: unknown): boolean {
     return /^\d{20}$/.test(type) && type.slice(4, 6) === '01';
 }
 
+/** A CoT speed (m/s) in the user's Speed Unit: mi/h, km/h, or m/s by default */
+export function formatSpeed(speed: number, unit?: string): string {
+    if (unit === 'mi/h') return `${Math.round(speed * 2.23694).toLocaleString()} mph`;
+    if (unit === 'km/h') return `${Math.round(speed * 3.6).toLocaleString()} km/h`;
+    return `${speed.toFixed(1)} m/s`;
+}
+
 /** The trail popup for a live aircraft, plus its remarks */
-export function aircraftPopup(feat: Feature, typeName?: string): string {
+export function aircraftPopup(feat: Feature, typeName?: string, speedUnit?: string): string {
     const props = feat.properties;
     const remarks = props.remarks ? `<div>${escapeHtml(props.remarks)}</div>` : '';
 
@@ -232,7 +241,7 @@ export function aircraftPopup(feat: Feature, typeName?: string): string {
         time: Date.parse(props.time),
         properties: props as DBFeatureHistory['properties'],
         geometry: feat.geometry as DBFeatureHistory['geometry'],
-    }, typeName) + remarks;
+    }, typeName, speedUnit) + remarks;
 }
 
 /**
@@ -562,7 +571,7 @@ export default class HistoryLayer {
             }
         }
 
-        return defaultPopup(row, this.typeNames.get(row.type));
+        return defaultPopup(row, this.typeNames.get(row.type), this.mapStore.speedUnit);
     }
 
     /** Resolve the row's type name once, re-rendering the popup if it is still hovered */
@@ -573,7 +582,7 @@ export default class HistoryLayer {
             this.typeNames.set(row.type, resolved.name);
 
             if (this.hovered === row.id && this.popup && this.popup.isOpen()) {
-                this.popup.setHTML(defaultPopup(row, resolved.name));
+                this.popup.setHTML(defaultPopup(row, resolved.name, this.mapStore.speedUnit));
             }
         }).catch((err) => {
             console.warn('History popup type lookup failed', err);
@@ -664,7 +673,7 @@ export default class HistoryLayer {
 
             const type = feat.properties.type;
             this.livePopup
-                .setHTML(aircraftPopup(feat, this.typeNames.get(type)))
+                .setHTML(aircraftPopup(feat, this.typeNames.get(type), this.mapStore.speedUnit))
                 .setLngLat(feat.geometry.coordinates.slice(0, 2) as [number, number])
                 .addTo(this.mapStore.map);
 
@@ -673,7 +682,7 @@ export default class HistoryLayer {
                 this.typeNames.set(type, resolved.name);
 
                 if (this.liveId === id && this.livePopup.isOpen()) {
-                    this.livePopup.setHTML(aircraftPopup(feat, resolved.name));
+                    this.livePopup.setHTML(aircraftPopup(feat, resolved.name, this.mapStore.speedUnit));
                 }
             }
         } catch (err) {
@@ -714,7 +723,7 @@ export default class HistoryLayer {
             this.popup.setDOMContent(content);
         }
 
-        if (content === defaultPopup(row, this.typeNames.get(row.type))) this.resolveTypeName(row);
+        if (content === defaultPopup(row, this.typeNames.get(row.type), this.mapStore.speedUnit)) this.resolveTypeName(row);
 
         this.popup
             .setLngLat(row.geometry.coordinates.slice(0, 2) as [number, number])

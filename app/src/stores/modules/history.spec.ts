@@ -126,6 +126,8 @@ describe('defaultPopup', () => {
 
         expect(html).toContain('ALPHA');
         expect(html).toContain('Speed: 2.3 m/s');
+        expect(defaultPopup(row('alpha', '2026-10-26T10:00:00.000Z', [1, 1], { speed: 100 }), undefined, 'mi/h')).toContain('Speed: 224 mph');
+        expect(defaultPopup(row('alpha', '2026-10-26T10:00:00.000Z', [1, 1], { speed: 100 }), undefined, 'km/h')).toContain('Speed: 360 km/h');
         expect(html).toContain('Course: 90°');
         expect(html).toContain('a-f-G');
         expect(html.indexOf('ALPHA')).toBeLessThan(html.indexOf('a-f-G'));

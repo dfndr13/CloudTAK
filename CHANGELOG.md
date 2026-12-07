@@ -29,6 +29,7 @@
 - :tada: Replace the built-in Replay v1 with the Replay v2.0.0 plugin (`app/plugins/replay` + `api/stateless/routes/plugin-replay.ts`). Pick a date and times and Play straight from TAK Server's history (everything the user can see or one Data Sync); Save copies the window into Replay's tables, kept until deleted; Features history from a `replay_shape_history` table; files named after the recording (KMZ with planes at their height and drones above takeoff, CSV, Replay file). Replay no longer patches any core CloudTAK file
 - :fire: Replay v2.1.0: Replay v1 support removed (its 3 `/replay/v1/*` routes, v1 file conversion and the administrators' v1 recordings list); v1's empty `replay_events` / `replay_cot` tables dropped on this server
 - :rocket: Hovering an aircraft shows its details, trail popups show altitude, and the Breadcrumb menu has a Clear Trail button
+- :bug: Hover and trail popups show speed in the user's Speed Unit setting (mph, km/h or m/s) instead of always m/s
 - :rocket: Draw breadcrumb trails as a solid line with no visible point markers; hovering or clicking along the trail still shows each report
 - :rocket: Add a 30 Minutes window to Load History on a feature breadcrumb
 - :bug: Stop frozen CoTs remaining after a channel is turned off by updating TAK before clearing the map
