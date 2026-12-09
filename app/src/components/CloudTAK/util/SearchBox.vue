@@ -497,8 +497,12 @@ watch(filter, (value) => {
     timer = setTimeout(() => search(value), 200);
 });
 
-watch(options, () => {
-    activeIndex.value = 0;
+watch(options, (next, prev) => {
+    // A highlight the user moved follows its result as later groups arrive
+    const active = activeIndex.value > 0 ? prev[activeIndex.value]?.id : undefined;
+    const kept = active === undefined ? -1 : next.findIndex((option) => option.id === active);
+
+    activeIndex.value = kept === -1 ? 0 : kept;
 });
 
 function parseCoordinate(value: string): [number, number] | null {
@@ -588,34 +592,43 @@ async function search(value: string): Promise<void> {
 
     loading.value = true;
 
-    try {
-        const center = mapStore.map.getCenter();
+    const center = mapStore.map.getCenter();
+    let settled = false;
 
-        const [features, matchedOverlays, suggested, packMatches] = await Promise.all([
-            searchFeatures(text.toLowerCase()),
-            props.overlays
-                ? OverlayManager.list({ filter: text, localFirst: true, limit: 5 })
-                : Promise.resolve([]),
-            suggestPlaces(text, center.lng, center.lat),
-            searchPacks(text, center.lng, center.lat)
-        ]);
-
+    // Local matches are shown as soon as they resolve rather than waiting on the network
+    const local = Promise.all([
+        searchFeatures(text.toLowerCase()),
+        props.overlays
+            ? OverlayManager.list({ filter: text, localFirst: true, limit: 5 })
+            : Promise.resolve([])
+    ]).then(([features, matchedOverlays]) => {
         if (current !== sequence) return;
 
         cots.value = features;
         overlayMatches.value = matchedOverlays;
-        places.value = suggested;
-        packs.value = packMatches;
-    } catch (err) {
+        if (!settled) places.value = [];
+    }).catch((err) => {
         if (current !== sequence) return;
-        console.error('Search failed:', err);
+        console.error('Local search failed:', err);
         cots.value = [];
         overlayMatches.value = [];
-        places.value = [];
-        packs.value = [];
-    } finally {
-        if (current === sequence) loading.value = false;
-    }
+    });
+
+    // Address packs run on the device, so they keep working when the search provider fails or is offline
+    const packed = searchPacks(text, center.lng, center.lat).then((packMatches) => {
+        if (current !== sequence) return;
+        packs.value = packMatches;
+    });
+
+    const remote = suggestPlaces(text, center.lng, center.lat).then((suggested) => {
+        settled = true;
+        if (current !== sequence) return;
+        places.value = suggested;
+    });
+
+    await Promise.all([local, packed, remote]);
+
+    if (current === sequence) loading.value = false;
 }
 
 function scrollActiveIntoView(): void {

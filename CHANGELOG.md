@@ -24,6 +24,7 @@
 
 ### Pending Release
 
+- :arrow_up: Merge upstream v14.13.1 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins; location-search packs re-added to upstream's new SearchBox flow; upstream's service-worker version check replaces the fork's)
 - :arrow_up: Merge upstream v14.10.0 into the fork (fork changes kept: media URL split incl. `media::public::url` now in `api/common/defaults.ts`, media-infra pinned at v9.12.1 with its patches, plugins)
 - :arrow_up: Merge upstream v14.6.1 into the fork (fork changes kept: media URL split, video fixes, 2 Minutes stale option, built-in plugins)
 - :tada: Replace the built-in Replay v1 with the Replay v2.0.0 plugin (`app/plugins/replay` + `api/stateless/routes/plugin-replay.ts`). Pick a date and times and Play straight from TAK Server's history (everything the user can see or one Data Sync); Save copies the window into Replay's tables, kept until deleted; Features history from a `replay_shape_history` table; files named after the recording (KMZ with planes at their height and drones above takeoff, CSV, Replay file). Replay no longer patches any core CloudTAK file
@@ -38,6 +39,67 @@
 - :bug: Fix repeated HLS session churn during EUD video playback - `VideoPlayer.vue` now tries resuming the existing session before forcing a full stream restart on a buffering stall, instead of forcing MediaMTX to mint a brand-new session (and restart its muxer) on every stall
 - :bug: Fix double-posted `Feature_Archived_Removed` worker message when deleting an archived CONNECTION-origin feature
 - :bug: Ensure the Media Server admin config UI keeps the legacy `media::url` key in sync with `media::public_url` when saved, instead of leaving it stale
+
+### v14.13.1 - 2026-12-08
+
+- :bug: Allow Octet-Stream tiles in PMTiles Task
+
+### v14.13.0 - 2026-12-08
+
+- :tada: Introduce Core Event retention policy - closed Events are removed a configurable number of days after they end, open Events are never removed
+- :tada: Introduce StyleJSON import - Closes https://github.com/dfpc-coe/CloudTAK/issues/676
+- :tada: Automatically add Cloud Optimized imported files to the map as Overlays - Closes https://github.com/dfpc-coe/CloudTAK/issues/581
+- :rocket: Introduce `<sensor>` support when the user is livestreaming and device hardware allows it
+- :bug: Single Service Worker Version Check - Closes: https://github.com/dfpc-coe/CloudTAK/issues/1670
+- :bug: Fix bug in vue-tabler that would result in menu icons not being clickable in the PWA
+- :bug: Ensure `missionpackage` keyword is retained when changing keywords
+
+### v14.12.1 - 2026-12-08
+
+- :bug: Keyboard would occasionally cover content after Cap9 upgrade
+
+### v14.12.0 - 2026-12-07
+
+- :tada: Send a push notification to a user's mobile devices when they receive a Chat message, unless they have muted the Chatroom
+- :rocket: Push notification devices are now registered on the Login Session via `PATCH /api/user/:username/session/:session` and are removed when the session ends
+- :rocket: `GET /api/user/:username/session` now returns `push` to indicate which sessions receive push notifications
+- :rocket: `push` is no longer a Paging Source type on `/api/profile/paging` - existing push registrations are removed by a migration and devices re-register on next launch
+- :white_check_mark: Add tests for Chat push notifications and Login Session device registration
+
+### v14.11.5 - 2026-12-07
+
+- :bug: The introduction of tile cache controls resulted in an unreliable refresh policy - Closes: https://github.com/dfpc-coe/CloudTAK/issues/1624
+
+### v14.11.4 - 2026-12-07
+
+- :rocket: Create Android Notification Channels on launch
+
+### v14.11.3 - 2026-12-07
+
+- :rocket: Pin XCode build to 27
+
+### v14.11.2 - 2026-12-07
+
+- :rocket: Add Notes to CapGo build output
+
+### v14.11.1 - 2026-12-07
+
+- :rocket: Update CapGo Builder to use AWS stored app secrets
+
+### v14.11.0 - 2026-12-07
+
+- :tada: Implement a Share To target when sharing files on mobile
+- :rocket: Add support for SVG Iconset Imports
+- :rocket: Use the Icon name as the default callsign instead of "New Feature" if a point is being dropped w/ an icon
+- :tada: Desktop: Add `File → Location Source…` to choose between System Location, Automatic, or a specific USB/Bluetooth NMEA GPS receiver, with live fix status
+- :tada: Desktop: Feed `navigator.geolocation` from a serial NMEA GPS receiver, falling back to System Location when the receiver is silent for 15 seconds
+- :tada: Desktop: Support the Garmin GPS 18x USB, including a udev rule in the `.deb` so it can be opened without the `dialout` group
+- :tada: Desktop: Open app pages (Video Wall, admin, forms) in a second desktop window; external links open in the system browser
+- :tada: Desktop: Honour the Display → Wake Lock setting with an OS display lock
+- :rocket: Desktop: Show the reason in the Location Source dialog when a GPS receiver cannot be opened
+- :rocket: Desktop: Track zoom level per window
+- :pencil2: Rewrite the `app/` README
+
 ### v14.10.0 - 2026-12-05
 
 - :rocket: Add Point Snapping Support

@@ -437,16 +437,8 @@ export default class AtlasConnection {
 
                 if (this.version !== status.version) {
                     console.log(`Version change detected: ${this.version} -> ${status.version}`);
-                    if ('serviceWorker' in self.navigator) {
-                        const registration = await self.navigator.serviceWorker.ready;
-                        registration.update().catch((err) => {
-                            console.debug('Failed to update ServiceWorker (likely unregistered):', err);
-                        });
-
-                        this.version = status.version;
-                    } else {
-                        console.log('No Service Worker available');
-                    }
+                    this.version = status.version;
+                    this.atlas.postMessage({ type: WorkerMessageType.Version_Change });
                 }
             } else if (body.type === 'sync') {
                 // Another of the user's connected clients mutated a data type

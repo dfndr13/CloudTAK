@@ -4,3 +4,5 @@ plugins/*
 !plugins/replay/
 !plugins/address-search/
 !plugins/cam-depot/
+.capgo-credentials.json
+android/app/google-services.json
