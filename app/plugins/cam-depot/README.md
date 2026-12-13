@@ -68,15 +68,39 @@ bash cloudtak-plugin-cam-depot/install.sh /path/to/CloudTAK
 cd /path/to/CloudTAK && docker compose up -d --build api
 ```
 
-The installer only changes files, and each step is skipped if it's already done, so it's safe to run again (for example after a CloudTAK upgrade). It:
+The installer only changes files, and each step is skipped if it's already done, so it's safe to run again. It:
 
 1. copies `plugin/` to `app/plugins/cam-depot`;
 2. copies the server route (`server/plugin-cam-depot.ts`) to `api/stateless/routes/`;
 3. applies the video pane change for pictures (`patches/floating-video-stills.patch`). If your CloudTAK version doesn't take the patch, it says so: video still works, pictures need the change applied by hand;
 4. adds `!app/plugins/cam-depot` to `.dockerignore` (standard CloudTAK leaves plugin folders out of the image) and to `app/.gitignore` where needed;
-5. adds the plugin's six routes to `api/test/fixtures/get_schema.json` (and removes the retired milestone 1 video relay route if an older install added it), so CloudTAK's API tests still pass.
+5. only with `--with-test-fixture`: adds the plugin's six routes to `api/test/fixtures/get_schema.json`, so CloudTAK's API tests pass. A running server doesn't need this; use it only if you run CloudTAK's tests.
+
+Steps 3 to 5 change files that CloudTAK tracks in git. They are listed in `package.json` (`cloudtakMarketplace.touches`).
 
 You can also install or update it from the TAK Portal CloudTAK Marketplace: it runs this same `install.sh`, then rebuilds CloudTAK.
+
+## Updating CloudTAK
+
+Because the installer changes files CloudTAK tracks in git, `git pull` (and `./cloudtak.sh update`) stops with "Your local changes ... would be overwritten by merge" whenever CloudTAK changes one of them. Undo Cam Depot's changes first, update, then install again:
+
+```sh
+bash cloudtak-plugin-cam-depot/install.sh --revert /path/to/CloudTAK
+cd /path/to/CloudTAK && git pull        # or ./cloudtak.sh update
+bash /path/to/cloudtak-plugin-cam-depot/install.sh /path/to/CloudTAK
+docker compose up -d --build api
+```
+
+`--revert` undoes only Cam Depot's own edits (the picture patch, the ignore-file lines, the test routes) and keeps the plugin folder and server route. If one of those files also has your own changes, they are kept and the installer says so. If the picture patch can't be undone because the file changed since, it says how to put back CloudTAK's copy.
+
+## Uninstall
+
+```sh
+bash cloudtak-plugin-cam-depot/install.sh --remove /path/to/CloudTAK
+cd /path/to/CloudTAK && docker compose up -d --build api
+```
+
+`--remove` undoes the same edits as `--revert` and also deletes `app/plugins/cam-depot` and the server route. The TAK Portal CloudTAK Marketplace runs it when you uninstall Cam Depot there.
 
 ## Phone apps (iOS and Android)
 
@@ -98,12 +122,45 @@ In the apps, video opens in CloudTAK's own video pane as on the web. The apps' v
 | `plugin/` | `app/plugins/cam-depot/` (browser part) |
 | `server/plugin-cam-depot.ts` | `api/stateless/routes/plugin-cam-depot.ts` |
 | `patches/floating-video-stills.patch` | applied to `app/src/components/CloudTAK/util/FloatingVideo.vue` |
-| `install.sh` | run once per CloudTAK checkout |
+| `install.sh` | run once per CloudTAK checkout; `--revert` before a CloudTAK update, `--remove` to uninstall |
 | `plugin/bundle.ts`, `vite.bundle.config.ts`, `scripts/bundle.mjs` | build the phone-app bundle (`npm run bundle`) |
 
 ## Changes
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
+
+### v1.2.2
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**Fixed**
+- Installing on CloudTAK v14.15.0 and later failed CloudTAK's app type check (`vue-tsc`): the menu frame copy (`plugin/lib/vendor/MenuTemplate.vue`) read the back history through `router.options.history.state`, which newer CloudTAK no longer types. It now reads `window.history.state?.back`, as CloudTAK's own menu frame does ([#3](https://github.com/dfndr13/cloudtak-plugin-cam-depot/issues/3)).
+
+**Tested**
+- Clean CloudTAK v14.4.0 and v14.17.0: install, picture patch, plugin step, app lint, app type check, app build with Cam Depot in the bundle, API lint, API type check, `--revert` and `--remove` leave the checkout clean.
+
+**Upgrade notes**
+- Phone apps: nothing changed in the plugin itself apart from the menu fix and the version number; this release carries `cam-depot-1.2.2.tar.gz`.
+
+### v1.2.1
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**Fixed**
+- Installing Cam Depot no longer blocks CloudTAK updates for good ([#2](https://github.com/dfndr13/cloudtak-plugin-cam-depot/issues/2)). `install.sh --revert` undoes Cam Depot's edits to CloudTAK's tracked files before `git pull`; see Updating CloudTAK.
+- `install.sh` no longer edits `api/test/fixtures/get_schema.json` by default, the file CloudTAK changes most often. Use `--with-test-fixture` to run CloudTAK's API tests.
+
+**New**
+- `install.sh --remove` uninstalls Cam Depot (the TAK Portal CloudTAK Marketplace calls it on uninstall).
+- `package.json` lists the CloudTAK files the installer changes (`cloudtakMarketplace.touches`), for tools that update CloudTAK.
+- The build check also runs `--revert` and `--remove` and checks CloudTAK's checkout is left clean.
+
+**Tested**
+- Clean CloudTAK v14.13.1: install, `--revert` (clean `git status`), install again, `--with-test-fixture`, `--remove`; reverting an install made by v1.2.0; a CloudTAK update that changes `.dockerignore` and `get_schema.json` fails without `--revert` and works with it; your own edits in those files are kept.
+
+**Upgrade notes**
+- An existing install keeps its routes in `get_schema.json` until you run `--revert` once; after that, re-install without `--with-test-fixture` unless you run CloudTAK's tests.
+- Phone apps: nothing changed in the plugin itself apart from the version number; the 1.2.0 bundle keeps working, and this release carries `cam-depot-1.2.1.tar.gz`.
 
 ### v1.2.0
 
