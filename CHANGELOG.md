@@ -24,6 +24,7 @@
 
 ### Pending Release
 
+- :arrow_up: Merge upstream v14.17.0 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins, location-search packs in SearchBox); Cam Depot 1.2.2
 - :arrow_up: Merge upstream v14.13.1 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins; location-search packs re-added to upstream's new SearchBox flow; upstream's service-worker version check replaces the fork's)
 - :arrow_up: Merge upstream v14.10.0 into the fork (fork changes kept: media URL split incl. `media::public::url` now in `api/common/defaults.ts`, media-infra pinned at v9.12.1 with its patches, plugins)
 - :arrow_up: Merge upstream v14.6.1 into the fork (fork changes kept: media URL split, video fixes, 2 Minutes stale option, built-in plugins)
@@ -39,6 +40,71 @@
 - :bug: Fix repeated HLS session churn during EUD video playback - `VideoPlayer.vue` now tries resuming the existing session before forcing a full stream restart on a buffering stall, instead of forcing MediaMTX to mint a brand-new session (and restart its muxer) on every stall
 - :bug: Fix double-posted `Feature_Archived_Removed` worker message when deleting an archived CONNECTION-origin feature
 - :bug: Ensure the Media Server admin config UI keeps the legacy `media::url` key in sync with `media::public_url` when saved, instead of leaving it stale
+
+### v14.17.0 - 2026-12-12
+ 
+- :rocket: Return the Profile `uuid` from the `/api/profile` & `/api/user` routes
+- :rocket: Right align the Certificate & Channels badges in the Admin User view
+- :white_check_mark: Assert the Profile `uuid` in the Profile & User API tests
+- :rocket: Allow editing layer permissions separately from a version bump - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2150
+- :tada: Add Agency provisioning to SCIM - the members of a Group named `<prefix><Agency ID>` become the members of that Agency, stored in the new `profile_agency` table. Agency Admin access is not changed. Off by default, the prefix defaults to `agency_`
+- :tada: Add TAK Server Group provisioning to SCIM - a Group named `<prefix><TAK Server Group>` is stored with its members in the new `scim_group` & `scim_group_member` tables and addressed by a stable ID, a `_READ` or `_WRITE` suffix limits it to that direction. Off by default, the prefix defaults to `tak_`
+- :tada: `UI` Add Agency & TAK Server Group provisioning to the SCIM Admin Config, a change that replaces the stored Groups has to be confirmed with a second save
+- :rocket: Replace the `channel` table with `scim_group` - every 5 minutes it mirrors the TAK Server Groups, or while TAK Server Group provisioning is enabled, sets the bitpos, type & description the TAK Server reports on the provisioned Groups of the same name
+- :rocket: Groups mirrored from the TAK Server and Groups of the Identity Provider are never mixed - enabling or disabling TAK Server Group provisioning, or changing its prefix, removes the Groups of the other and syncs immediately
+- :rocket: SCIM Group names, prefixes & the `_READ`/`_WRITE` suffix are case sensitive, matching the TAK Server - member usernames remain case insensitive
+- :rocket: Creating a SCIM Group that already exists returns the existing Group instead of a `409`, concurrent creates of the same Group return a single Group
+- :rocket: `scim::agency::prefix` & `scim::group::prefix` can no longer be saved empty
+
+### v14.16.0 - 2026-12-11
+
+> [!WARNING]
+> Usernames are case insensitive as of this release. The database migration lowercases every username and merges
+> accounts that differed only by case - this cannot be undone, back up your database before updating.
+>
+> After updating, run the one-off script in `migrations/v14.16.0/` to move user uploads in S3 to their lowercase
+> `profile/<username>/` prefix - until it has run, users whose username contained a capital letter cannot open their files.
+>
+> Users whose username contained a capital letter are given a new TAK UID (`ANDROID-CloudTAK-<username>`).
+
+- :rocket: Usernames are case insensitive - logins, the `/api/user/:username` routes & SCIM resolve any casing to a single lowercase account
+- :rocket: Profiles have a stable `uuid` and store the SCIM `externalId` of the Identity Provider that provisioned them, `externalId eq` filters match on it
+- :bug: Data Package ownership is compared case insensitively against the TAK Server submitter
+- :bug: Only run `patch-package` on install inside the CloudTAK repo - Plugins that depend on `@tak-ps/cloudtak` failed to `npm ci` with `patch-package: not found`
+- :bug: Fix CSV escaping issues when importing environment data into a layer
+- :rocket: Remove the legacy `std()` API handler and fully migrate to the strongly typed `server()` calls
+- :rocket: Return human readable network errors instead of parse errors when there is a network call failure that is displayed to the user
+
+### v14.15.1 - 2026-12-11
+
+- :tada: Each Form Response has its own shareable URL, `/forms/:form/responses/:response`, with a Copy Link button
+- :tada: Layer Environment inputs hinted with `'@widget': 'icon'` are edited with the Icon picker, including inside table rows
+
+### v14.15.0 - 2026-12-10
+
+- :tada: Installed Plugins are checked against the server on start & each time the app returns to the foreground - a Plugin the server has removed or disabled is unloaded and an updated bundle is downloaded to run on the next start
+- :tada: The Plugins settings menu shows a `Restart to update` button when a new version of a running Plugin has been downloaded, or `Update unavailable` when the new version requires a different CloudTAK version
+- :rocket: Installed Plugins are recorded in the local database with bundles stored by hash - existing installs are migrated automatically
+- :rocket: Loading installed Plugins no longer blocks app start
+- :rocket: Clearing local app data now also removes downloaded Plugin bundles
+- :rocket: Remove `api_version` from the Plugin manifest, the `plugin` table & the `/api/plugin` responses - compatibility is declared by the `cloudtak` semver range alone
+- :tada: The Forms page now has shareable URLs: `/forms`, `/forms/new`, `/forms/:form/responses` & `/forms/:form/edit`
+- :bug: Keep the main menu clear of the bottom map inset & the right safe area
+- :bug: Read the previous route from `window.history.state` for back button handling
+- :arrow_up: Update Core & Cloud dependencies
+
+### v14.14.0 - 2026-12-09
+
+- :rocket: A CoT delivered to many connected users is parsed, converted to GeoJSON & serialized once by the stateful task instead of once per user
+- :rocket: The stateful task logs a once-a-minute `stats` line: connections, WebSocket clients, CoTs received, parse cache hit rate & event loop delay
+- :bug: Probe the TAK server with the admin cert (which should always return) to see if the certificate is invalid or if the TAK server is down
+- :tada: Selecting a Form on the Forms page now lists its Responses, with the ability to view, edit & delete them
+- :tada: Add a `Fill In` button to each Form on the Forms page & a `New Response` button to the Response list to submit a Response without an associated Event
+- :rocket: Use the `TablerTableHeader` & `TablerTableFooter` components from `@tak-ps/vue-tabler` in place of local copies
+- :rocket: Make the `POST /api/proxy` response size limit and timeout configurable via `proxy::max_response_bytes` & `proxy::timeout_ms`, editable from the Plugin Proxy admin config
+- :rocket: `proxy::whitelist` entries are now objects (`{ origin, max_response_bytes?, timeout_ms? }`) that can override either limit per origin - existing whitelists are migrated automatically. Clients that set `proxy::whitelist` via `/api/config` must now send objects instead of strings
+- :rocket: `POST /api/proxy` now returns a `504` when the upstream does not respond within the configured timeout
+- :rocket: Redesign the Admin config pages with a consistent card layout
 
 ### v14.13.1 - 2026-12-08
 

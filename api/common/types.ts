@@ -524,6 +524,7 @@ export const ServerResponse = Type.Object({
 });
 
 export const ProfileListResponse = Type.Object({
+    uuid: Type.String({ format: 'uuid' }),
     username: Type.String(),
     name: Type.String(),
     created: Type.String(),
@@ -599,6 +600,7 @@ export const ProfilePatchBody = Type.Partial(Profile);
 
 export const ProfileResponse = Type.Composite([
     Type.Object({
+        uuid: Type.String({ format: 'uuid' }),
         username: Type.String(),
         created: Type.String(),
         updated: Type.String(),
@@ -635,7 +637,6 @@ export const VideoLeaseResponse = createSelectSchema(schemas.VideoLease, {
 });
 
 export const PluginResponse = createSelectSchema(schemas.Plugin, {
-    api_version: Type.Integer(),
     version: Type.Union([Type.Null(), Type.String()]),
     sha256: Type.Union([Type.Null(), Type.String()]),
     size: Type.Union([Type.Null(), Type.Integer()]),
@@ -971,6 +972,18 @@ export const BasemapImportRequest = Type.Object({
     auth: Type.Optional(BasemapImportAuth),
 });
 
+const ProxyResponseBytes = Type.Integer({
+    description: 'Largest upstream response body in bytes accepted by the plugin proxy',
+    minimum: 1024,
+    maximum: 25 * 1024 * 1024,
+});
+
+const ProxyTimeoutMs = Type.Integer({
+    description: 'Milliseconds the plugin proxy waits for an upstream response',
+    minimum: 1000,
+    maximum: 120_000,
+});
+
 export const FullConfig = Type.Object({
     'geofence::enabled': Type.Boolean({ description: 'Enable Geofence Server Integration' }),
     'geofence::url': Type.String({ description: 'Geofence Server URL' }),
@@ -1068,11 +1081,21 @@ export const FullConfig = Type.Object({
     'login::refresh::expiry': Type.Integer({ minimum: 1, description: 'Hours of inactivity after which a session expires - each refresh extends the session by this much' }),
     'scim::enabled': Type.Boolean({ description: 'Enable incoming SCIM 2.0 user provisioning at /api/scim/v2' }),
     'scim::token': Type.String({ description: 'Bearer token an Identity Provider must present to the SCIM API' }),
+    'scim::agency::enabled': Type.Boolean({ description: 'Map SCIM Groups named <prefix><Agency ID> onto Agency membership' }),
+    'scim::agency::prefix': Type.String({ minLength: 1, description: 'displayName prefix that marks a SCIM Group as a CloudTAK Agency' }),
+    'scim::group::enabled': Type.Boolean({ description: 'Store SCIM Groups named <prefix><TAK Server Group> and their members' }),
+    'scim::group::prefix': Type.String({ minLength: 1, description: 'displayName prefix that marks a SCIM Group as a TAK Server Group' }),
     'provider::url': Type.String(),
     'provider::secret': Type.String(),
     'provider::client': Type.String(),
     'proxy::enabled': Type.Boolean({ description: 'Enable plugin proxy requests to admin-allowed origins' }),
-    'proxy::whitelist': Type.Array(Type.String({ description: 'Allowed proxy origin (scheme + host + optional port)' })),
+    'proxy::whitelist': Type.Array(Type.Object({
+        origin: Type.String({ description: 'Allowed proxy origin (scheme + host + optional port)' }),
+        max_response_bytes: Type.Optional(ProxyResponseBytes),
+        timeout_ms: Type.Optional(ProxyTimeoutMs),
+    }), { description: 'Origins the plugin proxy may reach, each optionally overriding the default limits' }),
+    'proxy::max_response_bytes': ProxyResponseBytes,
+    'proxy::timeout_ms': ProxyTimeoutMs,
     'login::signup': Type.String({ description: 'URL for Signup Page' }),
     'login::forgot': Type.String({ description: 'URL for Forgot Password Page' }),
     'login::name': Type.String({ description: 'Login Page Title' }),

@@ -3522,12 +3522,32 @@ export interface paths {
                             "scim::enabled"?: boolean;
                             /** @description Bearer token an Identity Provider must present to the SCIM API */
                             "scim::token"?: string;
+                            /** @description Map SCIM Groups named <prefix><Agency ID> onto Agency Admin membership */
+                            "scim::agency::enabled"?: boolean;
+                            /** @description displayName prefix that marks a SCIM Group as a CloudTAK Agency */
+                            "scim::agency::prefix"?: string;
+                            /** @description Store SCIM Groups named <prefix><TAK Server Group> and their members */
+                            "scim::group::enabled"?: boolean;
+                            /** @description displayName prefix that marks a SCIM Group as a TAK Server Group */
+                            "scim::group::prefix"?: string;
                             "provider::url"?: string;
                             "provider::secret"?: string;
                             "provider::client"?: string;
                             /** @description Enable plugin proxy requests to admin-allowed origins */
                             "proxy::enabled"?: boolean;
-                            "proxy::whitelist"?: string[];
+                            /** @description Origins the plugin proxy may reach, each optionally overriding the default limits */
+                            "proxy::whitelist"?: {
+                                /** @description Allowed proxy origin (scheme + host + optional port) */
+                                origin: string;
+                                /** @description Largest upstream response body in bytes accepted by the plugin proxy */
+                                max_response_bytes?: number;
+                                /** @description Milliseconds the plugin proxy waits for an upstream response */
+                                timeout_ms?: number;
+                            }[];
+                            /** @description Largest upstream response body in bytes accepted by the plugin proxy */
+                            "proxy::max_response_bytes"?: number;
+                            /** @description Milliseconds the plugin proxy waits for an upstream response */
+                            "proxy::timeout_ms"?: number;
                             /** @description URL for Signup Page */
                             "login::signup"?: string;
                             /** @description URL for Forgot Password Page */
@@ -3826,12 +3846,32 @@ export interface paths {
                         "scim::enabled"?: boolean;
                         /** @description Bearer token an Identity Provider must present to the SCIM API */
                         "scim::token"?: string;
+                        /** @description Map SCIM Groups named <prefix><Agency ID> onto Agency Admin membership */
+                        "scim::agency::enabled"?: boolean;
+                        /** @description displayName prefix that marks a SCIM Group as a CloudTAK Agency */
+                        "scim::agency::prefix"?: string;
+                        /** @description Store SCIM Groups named <prefix><TAK Server Group> and their members */
+                        "scim::group::enabled"?: boolean;
+                        /** @description displayName prefix that marks a SCIM Group as a TAK Server Group */
+                        "scim::group::prefix"?: string;
                         "provider::url"?: string;
                         "provider::secret"?: string;
                         "provider::client"?: string;
                         /** @description Enable plugin proxy requests to admin-allowed origins */
                         "proxy::enabled"?: boolean;
-                        "proxy::whitelist"?: string[];
+                        /** @description Origins the plugin proxy may reach, each optionally overriding the default limits */
+                        "proxy::whitelist"?: {
+                            /** @description Allowed proxy origin (scheme + host + optional port) */
+                            origin: string;
+                            /** @description Largest upstream response body in bytes accepted by the plugin proxy */
+                            max_response_bytes?: number;
+                            /** @description Milliseconds the plugin proxy waits for an upstream response */
+                            timeout_ms?: number;
+                        }[];
+                        /** @description Largest upstream response body in bytes accepted by the plugin proxy */
+                        "proxy::max_response_bytes"?: number;
+                        /** @description Milliseconds the plugin proxy waits for an upstream response */
+                        "proxy::timeout_ms"?: number;
                         /** @description URL for Signup Page */
                         "login::signup"?: string;
                         /** @description URL for Forgot Password Page */
@@ -4055,12 +4095,32 @@ export interface paths {
                             "scim::enabled"?: boolean;
                             /** @description Bearer token an Identity Provider must present to the SCIM API */
                             "scim::token"?: string;
+                            /** @description Map SCIM Groups named <prefix><Agency ID> onto Agency Admin membership */
+                            "scim::agency::enabled"?: boolean;
+                            /** @description displayName prefix that marks a SCIM Group as a CloudTAK Agency */
+                            "scim::agency::prefix"?: string;
+                            /** @description Store SCIM Groups named <prefix><TAK Server Group> and their members */
+                            "scim::group::enabled"?: boolean;
+                            /** @description displayName prefix that marks a SCIM Group as a TAK Server Group */
+                            "scim::group::prefix"?: string;
                             "provider::url"?: string;
                             "provider::secret"?: string;
                             "provider::client"?: string;
                             /** @description Enable plugin proxy requests to admin-allowed origins */
                             "proxy::enabled"?: boolean;
-                            "proxy::whitelist"?: string[];
+                            /** @description Origins the plugin proxy may reach, each optionally overriding the default limits */
+                            "proxy::whitelist"?: {
+                                /** @description Allowed proxy origin (scheme + host + optional port) */
+                                origin: string;
+                                /** @description Largest upstream response body in bytes accepted by the plugin proxy */
+                                max_response_bytes?: number;
+                                /** @description Milliseconds the plugin proxy waits for an upstream response */
+                                timeout_ms?: number;
+                            }[];
+                            /** @description Largest upstream response body in bytes accepted by the plugin proxy */
+                            "proxy::max_response_bytes"?: number;
+                            /** @description Milliseconds the plugin proxy waits for an upstream response */
+                            "proxy::timeout_ms"?: number;
                             /** @description URL for Signup Page */
                             "login::signup"?: string;
                             /** @description URL for Forgot Password Page */
@@ -6304,6 +6364,10 @@ export interface paths {
                                     metadata?: {
                                         [key: string]: unknown;
                                     };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
+                                        [key: string]: unknown;
+                                    };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                                     archived?: boolean;
                                     /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -6949,6 +7013,10 @@ export interface paths {
                             metadata?: {
                                 [key: string]: unknown;
                             };
+                            /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                            extensions?: {
+                                [key: string]: unknown;
+                            };
                             /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                             archived?: boolean;
                             /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -7513,6 +7581,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -8280,6 +8352,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -9052,6 +9128,10 @@ export interface paths {
                                 metadata?: {
                                     [key: string]: unknown;
                                 };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
+                                    [key: string]: unknown;
+                                };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                                 archived?: boolean;
                                 /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -9622,6 +9702,10 @@ export interface paths {
                                         fill?: string;
                                         "fill-opacity"?: number;
                                         metadata?: {
+                                            [key: string]: unknown;
+                                        };
+                                        /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                        extensions?: {
                                             [key: string]: unknown;
                                         };
                                         /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -10291,6 +10375,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -10969,6 +11057,10 @@ export interface paths {
                                     fill?: string;
                                     "fill-opacity"?: number;
                                     metadata?: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
                                         [key: string]: unknown;
                                     };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -17330,6 +17422,10 @@ export interface paths {
                                 metadata?: {
                                     [key: string]: unknown;
                                 };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
+                                    [key: string]: unknown;
+                                };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                                 archived?: boolean;
                                 /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -17909,6 +18005,10 @@ export interface paths {
                                         metadata?: {
                                             [key: string]: unknown;
                                         };
+                                        /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                        extensions?: {
+                                            [key: string]: unknown;
+                                        };
                                         /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                                         archived?: boolean;
                                         /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -18468,6 +18568,10 @@ export interface paths {
                                         fill?: string;
                                         "fill-opacity"?: number;
                                         metadata?: {
+                                            [key: string]: unknown;
+                                        };
+                                        /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                        extensions?: {
                                             [key: string]: unknown;
                                         };
                                         /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -32494,7 +32598,12 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update Import */
+        /**
+         * Update Import
+         *
+         *                 When an Import is marked as successful, each resulting Asset that is Cloud Optimized
+         *                 is added to the user's Profile Overlays
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -36325,7 +36434,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @description Case-Sensitive username, if an email, the client MUST lowercase */
+                        /** @description Case-Insensitive username */
                         username: string;
                         password: string;
                     };
@@ -36752,6 +36861,10 @@ export interface paths {
                                     fill?: string;
                                     "fill-opacity"?: number;
                                     metadata?: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
                                         [key: string]: unknown;
                                     };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -37418,6 +37531,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -38094,6 +38211,10 @@ export interface paths {
                                     fill?: string;
                                     "fill-opacity"?: number;
                                     metadata?: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
                                         [key: string]: unknown;
                                     };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -41637,6 +41758,10 @@ export interface paths {
                                     metadata?: {
                                         [key: string]: unknown;
                                     };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
+                                        [key: string]: unknown;
+                                    };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                                     archived?: boolean;
                                     /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -42291,6 +42416,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -49431,7 +49560,7 @@ export interface paths {
                     /** @description Order in which results are returned based on the "sort" query param */
                     order: "asc" | "desc";
                     /** @description No Description */
-                    sort: "id" | "created" | "updated" | "name" | "description" | "author" | "license" | "homepage" | "logo" | "enabled" | "api_version" | "cloudtak" | "version" | "sha256" | "size" | "username" | "enableRLS";
+                    sort: "id" | "created" | "updated" | "name" | "description" | "author" | "license" | "homepage" | "logo" | "enabled" | "cloudtak" | "version" | "sha256" | "size" | "username" | "enableRLS";
                     /** @description Filter results by a human readable name field */
                     filter: string;
                     /** @description Filter by enabled state */
@@ -49463,7 +49592,6 @@ export interface paths {
                                 homepage: string;
                                 logo: null | string;
                                 enabled: boolean;
-                                api_version: number;
                                 /** @description Semver range of CloudTAK versions the Plugin supports */
                                 cloudtak: null | string;
                                 version: null | string;
@@ -49592,7 +49720,6 @@ export interface paths {
                             homepage: string;
                             logo: null | string;
                             enabled: boolean;
-                            api_version: number;
                             /** @description Semver range of CloudTAK versions the Plugin supports */
                             cloudtak: null | string;
                             version: null | string;
@@ -49814,7 +49941,6 @@ export interface paths {
                             homepage: string;
                             logo: null | string;
                             enabled: boolean;
-                            api_version: number;
                             /** @description Semver range of CloudTAK versions the Plugin supports */
                             cloudtak: null | string;
                             version: null | string;
@@ -49939,7 +50065,6 @@ export interface paths {
                             homepage: string;
                             logo: null | string;
                             enabled: boolean;
-                            api_version: number;
                             /** @description Semver range of CloudTAK versions the Plugin supports */
                             cloudtak: null | string;
                             version: null | string;
@@ -51959,6 +52084,10 @@ export interface paths {
                                     metadata?: {
                                         [key: string]: unknown;
                                     };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
+                                        [key: string]: unknown;
+                                    };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                                     archived?: boolean;
                                     /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -52614,6 +52743,10 @@ export interface paths {
                             metadata?: {
                                 [key: string]: unknown;
                             };
+                            /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                            extensions?: {
+                                [key: string]: unknown;
+                            };
                             /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
                             archived?: boolean;
                             /** @description Presence of the detail.__forcedelete tag - on a t-x-d-d tasking, instructs the TAK client to remove the linked CoT immediately rather than marking it stale */
@@ -53178,6 +53311,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -53942,6 +54079,10 @@ export interface paths {
                                 fill?: string;
                                 "fill-opacity"?: number;
                                 metadata?: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                extensions?: {
                                     [key: string]: unknown;
                                 };
                                 /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */
@@ -58241,6 +58382,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** Format: uuid */
+                            uuid: string;
                             username: string;
                             created: string;
                             updated: string;
@@ -58442,6 +58585,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** Format: uuid */
+                            uuid: string;
                             username: string;
                             created: string;
                             updated: string;
@@ -59209,6 +59354,7 @@ export interface paths {
                                 schemas: string[];
                                 id: string;
                                 userName: string;
+                                externalId?: string;
                                 name: {
                                     formatted: string;
                                 };
@@ -59360,6 +59506,7 @@ export interface paths {
                             schemas: string[];
                             id: string;
                             userName: string;
+                            externalId?: string;
                             name: {
                                 formatted: string;
                             };
@@ -59488,6 +59635,7 @@ export interface paths {
                             schemas: string[];
                             id: string;
                             userName: string;
+                            externalId?: string;
                             name: {
                                 formatted: string;
                             };
@@ -59640,6 +59788,7 @@ export interface paths {
                             schemas: string[];
                             id: string;
                             userName: string;
+                            externalId?: string;
                             name: {
                                 formatted: string;
                             };
@@ -59869,6 +60018,7 @@ export interface paths {
                             schemas: string[];
                             id: string;
                             userName: string;
+                            externalId?: string;
                             name: {
                                 formatted: string;
                             };
@@ -59970,7 +60120,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Groups - supports the `displayName eq "value"` and `externalId eq "value"` filters */
+        /** List stored Groups - supports the `displayName eq "value"` and `externalId eq "value"` filters */
         get: {
             parameters: {
                 query: {
@@ -60091,7 +60241,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Accept a Group - Groups are not stored, the returned id encodes the displayName so the Group can be addressed on later syncs */
+        /** Create a Group - when Agency provisioning is enabled a Group named <prefix><Agency ID> makes its members Agency Admins and when TAK Server Group provisioning is enabled a Group named <prefix><TAK Server Group> is stored with its members. Other Groups are not stored and the returned id encodes the displayName so the Group can be addressed on later syncs */
         post: {
             parameters: {
                 query?: never;
@@ -60474,7 +60624,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Delete a Group */
+        /** Delete a Group - a stored Group is removed and an Agency Group releases its Agency Admins */
         delete: {
             parameters: {
                 query?: never;
@@ -62248,7 +62398,7 @@ export interface paths {
                     /** @description Order in which results are returned based on the "sort" query param */
                     order: "asc" | "desc";
                     /** @description No Description */
-                    sort: "id" | "name" | "username" | "last_login" | "auth" | "created" | "updated" | "system_admin" | "agency_admin" | "disabled";
+                    sort: "uuid" | "external_id" | "id" | "name" | "username" | "last_login" | "auth" | "created" | "updated" | "system_admin" | "agency_admin" | "disabled";
                     /** @description Filter results by a human readable name field */
                     filter: string;
                     /** @description Only return users that have (true) or have not (false) been deprovisioned */
@@ -62269,6 +62419,8 @@ export interface paths {
                         "application/json": {
                             total: number;
                             items: {
+                                /** Format: uuid */
+                                uuid: string;
                                 username: string;
                                 name: string;
                                 created: string;
@@ -62406,6 +62558,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** Format: uuid */
+                            uuid: string;
                             username: string;
                             created: string;
                             updated: string;
@@ -62695,6 +62849,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** Format: uuid */
+                            uuid: string;
                             username: string;
                             created: string;
                             updated: string;
@@ -66286,6 +66442,10 @@ export interface paths {
                                     fill?: string;
                                     "fill-opacity"?: number;
                                     metadata?: {
+                                        [key: string]: unknown;
+                                    };
+                                    /** @description Detail elements that NodeCoT does not model, keyed by element name in xml-js compact form (_attributes, _text & child elements) */
+                                    extensions?: {
                                         [key: string]: unknown;
                                     };
                                     /** @description Presence of the detail.archive tag - instructs the TAK client to locally archive this feature */

@@ -4,12 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
-      "@tak-ps/cloudtak": [
-        "./plugin.ts"
-      ],
-      "@cloudtak/api-types": [
-        "../api/derived-types.d.ts"
-      ]
+      "@tak-ps/cloudtak": ["./plugin.ts"],
+      "@cloudtak/api-types": ["../api/derived-types.d.ts"],
+      "@cloudtak/tiles-types": ["../tasks/pmtiles/derived-types.d.ts"]
     },
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
@@ -48,6 +45,9 @@
     "plugins/sidebar-configurator",
     "plugins/address-search",
     "plugins/rubber-sheet",
-    "plugins/incident-manager"
+    "plugins/incident-manager",
+    "**/node_modules",
+    "plugins/*/dist",
+    "plugins/*/vite.config.ts"
   ]
 }
