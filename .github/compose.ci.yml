@@ -1,0 +1,15 @@
+# Used by the Test workflow only. The base images come from Google's copy of Docker Hub: it has
+# the same images and needs no login, while Docker Hub now and then refuses GitHub's machines.
+x-mirror: &mirror
+    additional_contexts:
+        'node:26-alpine3.24': docker-image://mirror.gcr.io/library/node:26-alpine3.24
+        'nginx:alpine3.24': docker-image://mirror.gcr.io/library/nginx:alpine3.24
+services:
+    api:
+        build: *mirror
+    events:
+        build: *mirror
+    retention:
+        build: *mirror
+    postgis:
+        image: mirror.gcr.io/postgis/postgis:17-3.7-alpine
