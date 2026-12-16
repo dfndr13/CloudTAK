@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# An empty Docker configuration: Docker Hub refuses the login that GitHub's machines come with,
+# and the public images need none
 env:
-  COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
+  DOCKER_CONFIG: /tmp/docker-no-login
 
 jobs:
   events:
@@ -132,27 +134,13 @@ jobs:
   test:
     if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{github.event.pull_request.head.sha || github.sha}}
-
-      - name: Database Image
-        # Either source can refuse for a minute or two: Google limits downloads per minute,
-        # and Docker Hub is asked without the login GitHub's machines come with
-        run: |
-          image=postgis/postgis:17-3.7-alpine
-          anonymous=$(mktemp -d)
-          for try in $(seq 12); do
-            if docker pull -q mirror.gcr.io/$image; then exit 0; fi
-            if docker --config "$anonymous" pull -q $image; then docker tag $image mirror.gcr.io/$image; exit 0; fi
-            echo "Try $try: refused by both, waiting"
-            sleep 20
-          done
-          exit 1
 
       - name: Docker Compose Build
         run: docker compose up --build -d postgis
