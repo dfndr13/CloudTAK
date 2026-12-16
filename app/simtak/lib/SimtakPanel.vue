@@ -332,12 +332,12 @@
                 <template v-else>
                     <div
                         class='st-tap'
-                        :class='{ done: !chosenItem }'
+                        :class='{ done: !chosenName }'
                     >
-                        {{ chosenItem ? `Click the map where ${chosenItem.label} should be.` : 'Drag anything on the map to where it makes sense, or pick it here and then click the map.' }}
+                        {{ chosenName ? `Click the map where ${chosenName} should be.` : 'Drag anything on the map to where it makes sense, or pick it here and then click the map.' }}
                     </div>
                     <p class='st-muted'>
-                        What is in a flood or fire moves along with it, and units go to the new place. Edit changes the name of anything, and the type or height of a unit.
+                        Everything moves by itself. Whole scenario moves it all except the units: put those where you want them, or find staging spots. Edit changes the name of anything, and the type or height of a unit.
                     </p>
                     <button
                         type='button'
@@ -380,6 +380,19 @@
                         role='group'
                         aria-label='Things to move'
                     >
+                        <div class='st-row'>
+                            <button
+                                type='button'
+                                :aria-pressed='state.moving === MIDDLE'
+                                @click='choose(MIDDLE)'
+                            >
+                                <span
+                                    class='st-dot'
+                                    :style='{ background: "#ffffff" }'
+                                />
+                                <span class='st-name'>Whole scenario<small>the units stay where they are</small></span>
+                            </button>
+                        </div>
                         <div
                             v-for='i in movable'
                             :key='i.item'
@@ -394,9 +407,9 @@
                                     class='st-dot'
                                     :style='{ background: COLORS[i.kind] }'
                                 />
-                                <span class='st-name'>{{ i.label || i.kind }}<small v-if='state.edits[i.item]'>{{ changeText(i.item) }}</small><small v-if='state.staged[i.item]'>{{ spotText(i.item) }}</small><small v-if='carries(i)'>moves {{ carries(i) }} more with it</small></span>
+                                <span class='st-name'>{{ i.label || i.kind }}<small v-if='state.edits[i.item]'>{{ changeText(i.item) }}</small><small v-if='state.staged[i.item]'>{{ spotText(i.item) }}</small><small v-if='i.kind !== "unit" && underneath(i.item).length'>same spot as {{ underneath(i.item).join(', ') }}</small></span>
                                 <span
-                                    v-if='state.moves[i.item] && !state.staged[i.item]'
+                                    v-if='state.moves[i.item] && !state.staged[i.item] && !(i.kind === "unit" && state.stagedMoves.includes(i.item))'
                                     class='st-muted'
                                 >moved</span>
                             </button>
@@ -477,9 +490,9 @@ import { useRouter } from 'vue-router';
 import { IconAlertTriangle, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
 import SimtakEdit from './SimtakEdit.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
-import { choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setTurn, startPlacing, state, stop, together, tooClose, zoomTo } from './store.ts';
+import { choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
-import { COLORS } from './layers.ts';
+import { COLORS, MIDDLE } from './layers.ts';
 import { wide } from './wide.ts';
 
 const STATUS: Record<string, string> = { starting: 'Starting', playing: 'Playing', paused: 'Paused', finished: 'Finished' };
@@ -516,8 +529,6 @@ function limit(): void {
 }
 // What happened first, then the units
 const editing = ref<number | null>(null);
-/** How many other things a flood or fire takes along when it is moved */
-const carries = (i: { item: number; kind: string }) => ['flood', 'fire'].includes(i.kind) ? together(i.item).length - 1 : 0;
 /** What a unit was and is now */
 function changeText(item: number): string {
     const was = state.units.find((u) => u.item === item), now = state.edits[item];
@@ -533,7 +544,7 @@ function spotText(item: number): string {
     if (!spot) return 'No suitable place nearby, left where it is';
     return `${spot.what}${spot.name && spot.name !== spot.what ? `: ${spot.name}` : ''} · ${spot.metres < 160 ? `${String(Math.round(spot.metres * 0.328) * 10)} ft` : `${(spot.metres / 1609.34).toFixed(1)} mi`} away`;
 }
-const chosenItem = computed(() => placedItems().find((i) => i.item === state.moving));
+const chosenName = computed(() => state.moving === MIDDLE ? 'the scenario' : placedItems().find((i) => i.item === state.moving)?.label);
 
 watch(() => state.step, () => { body.value?.scrollTo(0, 0); });
 

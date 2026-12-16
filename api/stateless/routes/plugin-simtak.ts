@@ -170,6 +170,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         res: Type.Object({
             preview: Type.Array(Type.Object({
                 item: Type.Integer(),
+                thing: Type.String(),
                 kind: Type.String(),
                 label: Type.String(),
                 east: Type.Number(),

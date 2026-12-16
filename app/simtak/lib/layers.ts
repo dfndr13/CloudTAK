@@ -36,7 +36,10 @@ const LAYERS: LayerSpecification[] = [
     },
 ];
 
-type Place = { lat: number; lon: number };
+/** The middle of the scenario, where the things in it have their place in the list */
+export const MIDDLE = -1;
+
+export type Place = { lat: number; lon: number };
 type Feature = GeoJSON.Feature<GeoJSON.Geometry>;
 
 /** A place on the map as metres from the middle of the scenario before it was turned */
@@ -83,9 +86,10 @@ export class SimtakLayers {
         this.set(areas, points);
     }
 
-    preview(items: PreviewItem[], place: Place, turn: number, moving: number | null): void {
+    preview(items: PreviewItem[], place: Place, turn: number, moving: number | null, adjusting: boolean): void {
         const areas: Feature[] = [];
-        const points: Feature[] = [feature(point(place.lat, place.lon), { label: 'Middle', color: '#ffffff' })];
+        const points: Feature[] = [feature(point(place.lat, place.lon), adjusting
+            ? { label: 'Whole scenario', color: '#ffffff', item: MIDDLE, moving: moving === MIDDLE, order: 0 } : { label: 'Middle', color: '#ffffff' })];
         for (const item of items) {
             const p = onMap(item, place, turn), color = COLORS[item.kind] ?? COLORS.unit;
             points.push(feature(point(p.lat, p.lon), { label: item.label, color, item: item.item, moving: item.item === moving }));

@@ -1,11 +1,12 @@
 import { reactive } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
 import { call } from './host.ts';
-import { SimtakLayers, toScenario } from './layers.ts';
+import { MIDDLE, onMap, SimtakLayers, toScenario } from './layers.ts';
+import type { Place } from './layers.ts';
 
 export type Scenario = { id: string; title: string; group: string; about: string; duration: number; units: number };
 export type Spot = { name: string; what: string; metres: number; lat: number; lon: number };
-export type PreviewItem = { item: number; kind: string; label: string; east: number; north: number; radius: number };
+export type PreviewItem = { item: number; thing: string; kind: string; label: string; east: number; north: number; radius: number };
 export type Timeline = {
     lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][] }>;
     events: Array<{ t: number; label: string }>;
@@ -49,6 +50,8 @@ export const state = reactive({
     /** The bottom timeline is showing */
     timelineOpen: true,
     /** Things moved from where the scenario has them, by item, in metres before turning */
+    /** Where the scenario was before it was moved as a whole */
+    placedAt: null as Place | null,
     moves: {} as Record<number, { east: number; north: number; alone?: boolean }>,
     /** Staging spots found for things, and which one each is at */
     staged: {} as Record<number, { spots: Spot[]; at: number }>,
@@ -105,7 +108,7 @@ function draw(): void {
     try {
         layers ??= new SimtakLayers(api.map);
         if (state.exercise) layers.exercise(state.exercise, tooClose());
-        else if (panel && state.place) layers.preview(placedItems(), state.place, state.turn, state.moving);
+        else if (panel && state.place) layers.preview(placedItems(), state.place, state.turn, state.moving, state.step === 4);
         else layers.clear();
     } catch { /* the map is loading or changing its basemap: drawn on the next go */ }
 }
@@ -183,9 +186,9 @@ export async function pick(id: string): Promise<void> {
 }
 
 export function setTurn(turn: number): void {
-    // The spots are real places: they don't turn along
-    if (state.stagedMoves.length || Object.keys(state.staged).length) unstage();
-    state.turn = turn;
+    if (!state.place) return;
+    // Units that were put somewhere stay there
+    holdUnits({ place: state.place, turn: state.turn, moves: state.moves }, { place: state.place, turn }, (item) => Boolean(state.moves[item]));
     draw();
 }
 
@@ -201,7 +204,7 @@ export function startPlacing(): void {
         e.stopImmediatePropagation();       // this click is for SimTAK, not for what is under it
         const edge = box.getBoundingClientRect();
         const at = map.unproject([e.clientX - edge.left, e.clientY - edge.top]).wrap();
-        state.place = { lat: at.lat, lon: at.lng };
+        state.place = state.placedAt = { lat: at.lat, lon: at.lng };
         forgetMoves();
         cancelPlacing();
         draw();
@@ -229,6 +232,7 @@ export function goTo(step: number): void {
     state.step = step;
     if (step === 4) startAdjusting();
     if (step === 2 && !state.place) startPlacing();
+    draw();        // the middle can only be moved in step 4
 }
 
 /** Forget the choices made so far */
@@ -246,27 +250,65 @@ export function placedItems(): PreviewItem[] {
     return state.preview.map((i) => ({ ...i, label: state.edits[i.item]?.callsign ?? i.label, east: i.east + (state.moves[i.item]?.east ?? 0), north: i.north + (state.moves[i.item]?.north ?? 0) }));
 }
 
-/** What goes along when this is moved: whatever is in the same spot, and what is in a fire or flood */
-export function together(item: number): number[] {
-    const all = placedItems();
-    const within = (a: PreviewItem, b: PreviewItem, metres: number) => Math.hypot(a.east - b.east, a.north - b.north) <= metres;
-    const set = new Set(all.filter((i) => i.item === item));
-    const sameSpot = () => { for (const a of [...set]) for (const b of all) if (within(a, b, 30)) set.add(b); };
-    sameSpot();
-    for (const a of [...set]) {
-        if (a.kind !== 'fire' && a.kind !== 'flood') continue;
-        for (const b of all) if (b.kind !== 'unit' && b.kind !== 'zone' && within(a, b, a.radius)) set.add(b);
-    }
-    sameSpot();
-    return [...set].map((i) => i.item);
+/** The furthest a thing may be from where the scenario has it, in metres; the server has the same limit */
+const FAR = 190000;
+
+const near = (a: PreviewItem, b: PreviewItem, metres: number) => Math.hypot(a.east - b.east, a.north - b.north) <= metres;
+
+/** Everything moves by itself, but markers that are one thing at different times stay together */
+function same(item: number): number[] {
+    const thing = state.preview.find((i) => i.item === item)?.thing;
+    return state.preview.filter((i) => i.thing === thing).map((i) => i.item);
 }
 
-/** Step 4: drag something, or click it and then click where it should go */
+/** What else is in this spot and so hidden under it, or over it */
+export function underneath(item: number): string[] {
+    const all = placedItems(), me = all.find((i) => i.item === item);
+    return me ? all.filter((i) => i.thing !== me.thing && near(i, me, 30)).map((i) => i.label || i.kind) : [];
+}
+
+/** Water put on a river takes along what is in it, except what was moved by hand */
+function inWater(item: number): number[] {
+    const all = placedItems(), water = all.find((i) => i.item === item);
+    if (!water) return [item];
+    const inIt = all.filter((i) => ['incident', 'fire'].includes(i.kind) && near(i, water, water.radius) && (!state.moves[i.item] || state.stagedMoves.includes(i.item)));
+    return [...new Set([item, ...inIt.flatMap((i) => same(i.item))])];
+}
+
+/** Units are in real places: they stay there when the scenario goes somewhere else under them */
+function holdUnits(from: { place: Place; turn: number; moves: typeof state.moves }, to: { place: Place; turn: number }, which: (item: number) => boolean): void {
+    const next = { ...from.moves };
+    const held: number[] = [];
+    for (const i of state.preview) {
+        if (i.kind !== 'unit' || !which(i.item)) continue;
+        const m = from.moves[i.item];
+        const at = onMap({ ...i, east: i.east + (m?.east ?? 0), north: i.north + (m?.north ?? 0) }, from.place, from.turn);
+        const local = toScenario(at, to.place, to.turn);
+        // On the ground it goes to work in the new place; in the air it keeps circling where it is
+        const ground = !state.units.find((u) => u.item === i.item)?.heights[0][1];
+        next[i.item] = { east: local.east - i.east, north: local.north - i.north, ...(ground || m?.alone ? { alone: true } : {}) };
+        if (!m) held.push(i.item);
+    }
+    if (Object.values(next).some((m) => Math.hypot(m.east, m.north) > FAR)) {
+        state.error = 'That is too far from the units. Go back to Place to use the scenario there.';
+        return;
+    }
+    state.error = '';
+    state.place = to.place;
+    state.turn = to.turn;
+    state.moves = next;
+    // Nobody placed these yet, so staging spots can still be found for them
+    state.stagedMoves = [...new Set([...state.stagedMoves, ...held])];
+    // Water that was put on a river is not on it any more
+    const isUnit = (item: number) => state.preview.some((i) => i.item === item && i.kind === 'unit');
+    state.staged = Object.fromEntries(Object.entries(state.staged).filter(([k]) => isUnit(Number(k))));
+}
+
 function startAdjusting(): void {
     if (!api || stopAdjusting) return;
     const map = api.map;
     const box = map.getCanvasContainer();
-    type Drag = { item: number; group: number[]; from: typeof state.moves; grab: { east: number; north: number }; x: number; y: number; far: boolean };
+    type Drag = { item: number; from: typeof state.moves; place: Place | null; grab: Place; x: number; y: number; far: boolean };
     let drag: Drag | undefined;
     let pressed = { x: 0, y: 0 };
     let swallow = false;        // the click that ends a press on something of ours
@@ -275,11 +317,21 @@ function startAdjusting(): void {
     const local = (e: MouseEvent) => {
         const edge = box.getBoundingClientRect();
         const at = map.unproject([e.clientX - edge.left, e.clientY - edge.top]).wrap();
-        return state.place ? toScenario({ lat: at.lat, lon: at.lng }, state.place, state.turn) : { east: 0, north: 0 };
+        return { lat: at.lat, lon: at.lng };
     };
-    const shift = (group: number[], from: typeof state.moves, east: number, north: number) => {
-        const next = { ...from };
-        for (const i of group) next[i] = { ...from[i], east: (from[i]?.east ?? 0) + east, north: (from[i]?.north ?? 0) + north };
+    /** Moves one thing, or the scenario, as far as from one place to another */
+    const shift = (item: number, moves: typeof state.moves, place: Place | null, from: Place, to: Place) => {
+        if (!place) return;
+        if (item === MIDDLE) {
+            holdUnits({ place, moves, turn: state.turn }, { place: { lat: place.lat + to.lat - from.lat, lon: place.lon + to.lon - from.lon }, turn: state.turn }, () => true);
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(draw);
+            return;
+        }
+        const a = toScenario(from, place, state.turn), b = toScenario(to, place, state.turn);
+        const group = same(item);
+        const next = { ...moves };
+        for (const i of group) next[i] = { ...moves[i], east: (moves[i]?.east ?? 0) + b.east - a.east, north: (moves[i]?.north ?? 0) + b.north - a.north };
         state.moves = next;
         // Moved by hand now
         for (const i of group) if (state.staged[i]) state.staged = Object.fromEntries(Object.entries(state.staged).filter(([k]) => Number(k) !== i));
@@ -295,15 +347,14 @@ function startAdjusting(): void {
         const edge = box.getBoundingClientRect();
         const item = layers?.itemAt(e.clientX - edge.left, e.clientY - edge.top, e.pointerType === 'mouse' ? 4 : 14);
         if (item === undefined) return;
-        drag = { item, group: together(item), from: state.moves, grab: local(e), x: e.clientX, y: e.clientY, far: false };
+        drag = { item, from: state.moves, place: state.place, grab: local(e), x: e.clientX, y: e.clientY, far: false };
     };
     const move = (e: PointerEvent) => {
         if (!drag || !e.isPrimary) return;
         if (!drag.far && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 6) return;
         drag.far = true;
         state.moving = drag.item;
-        const to = local(e);
-        shift(drag.group, drag.from, to.east - drag.grab.east, to.north - drag.grab.north);
+        shift(drag.item, drag.from, drag.place, drag.grab, local(e));
     };
     const up = (e: PointerEvent) => {
         if (!drag || !e.isPrimary) return;
@@ -324,8 +375,8 @@ function startAdjusting(): void {
         if (state.moving === null || !still) return;
         e.stopImmediatePropagation();
         const item = placedItems().find((i) => i.item === state.moving);
-        const to = local(e);
-        if (item) shift(together(item.item), state.moves, to.east - item.east, to.north - item.north);
+        const from = state.moving === MIDDLE ? state.place : item && state.place ? onMap(item, state.place, state.turn) : null;
+        if (from) shift(state.moving, state.moves, state.place, from, local(e));
         state.moving = null;
     };
     box.addEventListener('pointerdown', down, true);
@@ -382,7 +433,7 @@ function putAt(item: number, spot: Spot): void {
     if (!thing || !state.place) return;
     const to = toScenario(spot, state.place, state.turn);
     const unit = thing.kind === 'unit';
-    const group = unit ? [item] : together(item);
+    const group = unit ? [item] : inWater(item);
     const next = { ...state.moves };
     for (const i of group) {
         next[i] = { east: (next[i]?.east ?? 0) + to.east - thing.east, north: (next[i]?.north ?? 0) + to.north - thing.north };
@@ -397,6 +448,7 @@ function putAt(item: number, spot: Spot): void {
 export async function findSpots(): Promise<void> {
     if (!state.place || !state.picked || state.finding) return;
     const asked = { id: state.picked, place: state.place, turn: state.turn };
+    const before = state.moves, staged = state.stagedMoves;
     unstage();
     state.moving = null;
     state.finding = true;
@@ -418,6 +470,13 @@ export async function findSpots(): Promise<void> {
         state.error = text(err);
     } finally {
         state.finding = false;
+        // A unit with no spot stays where it was
+        if (state.picked === asked.id && state.place === asked.place && state.turn === asked.turn) {
+            const kept = state.preview.filter((i) => i.kind === 'unit' && staged.includes(i.item) && !state.moves[i.item]).map((i) => i.item);
+            state.moves = { ...state.moves, ...Object.fromEntries(kept.map((i) => [i, before[i]])) };
+            state.stagedMoves = [...new Set([...state.stagedMoves, ...kept])];
+            draw();
+        }
     }
 }
 
@@ -474,6 +533,7 @@ export function nextSpot(item: number): void {
 }
 
 export function putBack(): void {
+    state.place = state.placedAt ?? state.place;
     forgetMoves();
     state.moving = null;
     draw();
