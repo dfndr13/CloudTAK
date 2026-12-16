@@ -1,0 +1,135 @@
+/*
+ * The look of the panel, wizard and timeline is adapted from TAK Training's Scenario
+ * Builder, https://github.com/jdlee77/taktraining
+ * Copyright (c) 2026 Jon Lee, MIT License (see THIRD-PARTY-NOTICES.md)
+ *
+ * Everything is under .simtak, so nothing else in CloudTAK changes.
+ */
+.simtak {
+    --st-bg: #0f1418;
+    --st-panel: #182027;
+    --st-raised: #1f2932;
+    --st-line: #2a3540;
+    --st-text: #e6edf2;
+    --st-muted: #93a3b1;
+    --st-accent: #4fa3e0;
+    --st-go: #2f9e5a;
+    --st-stop: #c94a3c;
+    --st-warn: #d9a43a;
+    color-scheme: dark;
+    color: var(--st-text);
+    background: var(--st-panel);
+    font-size: 15px;
+    line-height: 1.4;
+}
+.simtak .st-muted { color: var(--st-muted); font-size: .86rem; margin: 0; }
+.simtak h2 { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--st-muted); margin: 0 0 8px; }
+
+.simtak button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid transparent;
+    background: var(--st-accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.simtak button.st-second { background: transparent; border-color: var(--st-line); color: var(--st-text); }
+.simtak button.st-stop { background: transparent; border-color: var(--st-line); color: #ff9a8c; }
+.simtak button.st-icon { min-width: 40px; padding: 0 8px; }
+.simtak button:disabled { opacity: .4; cursor: default; }
+.simtak button:focus-visible, .simtak input:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+
+.simtak .st-badge { background: var(--st-warn); color: #111; font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.simtak .st-count { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--st-line); font-size: .75rem; }
+.simtak .st-clock { font-variant-numeric: tabular-nums; color: var(--st-muted); white-space: nowrap; }
+.simtak .st-error { padding: 8px 10px; border-radius: 8px; border-left: 4px solid var(--st-stop); background: var(--st-raised); font-size: .9rem; }
+
+.simtak .st-segmented { display: flex; border: 1px solid var(--st-line); border-radius: 8px; overflow: hidden; }
+.simtak .st-segmented button { flex: 1; min-height: 34px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: var(--st-text); font-size: .86rem; font-weight: 500; }
+.simtak .st-segmented button[aria-pressed="true"] { background: var(--st-accent); color: #fff; }
+
+/* The panel */
+.simtak-panel { display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
+.simtak-panel .st-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
+.simtak-panel .st-head h1 { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--st-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simtak-panel .st-head h1 span { color: var(--st-muted); font-weight: 500; margin-right: 4px; }
+.simtak-panel .st-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.simtak-panel .st-foot { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--st-line); flex-shrink: 0; }
+.simtak-panel .st-foot button { flex: 1; min-width: 0; padding: 0 8px; }
+
+.simtak .st-steps-head { padding: 12px 14px 8px; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
+.simtak .st-steps-head h2 { color: var(--st-text); margin-bottom: 6px; }
+.simtak .st-steps { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.simtak .st-steps li { flex: 1; font-size: .72rem; color: var(--st-muted); border-top: 3px solid var(--st-line); padding-top: 3px; }
+.simtak .st-steps li.done { border-top-color: var(--st-go); }
+.simtak .st-steps li.now { border-top-color: var(--st-accent); color: var(--st-text); }
+
+.simtak button.st-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; text-align: left; white-space: normal; font-weight: 400; background: var(--st-raised); border-color: var(--st-line); color: var(--st-text); flex-shrink: 0; }
+.simtak button.st-card b { font-size: .98rem; }
+.simtak button.st-card span { color: var(--st-muted); font-size: .84rem; }
+.simtak button.st-card[aria-pressed="true"] { border-color: var(--st-accent); box-shadow: inset 4px 0 0 var(--st-accent); }
+
+.simtak .st-tap { padding: 8px 10px; border-radius: 6px; background: rgba(217, 164, 58, .18); border: 1px solid var(--st-warn); font-size: .9rem; }
+.simtak .st-tap.done { background: rgba(47, 158, 90, .16); border-color: var(--st-go); }
+.simtak .st-field { display: block; font-size: .86rem; color: var(--st-muted); }
+.simtak .st-field input { display: block; width: 100%; margin-top: 8px; accent-color: var(--st-accent); }
+.simtak .st-field b { color: var(--st-text); }
+
+.simtak .st-tabs { display: flex; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
+.simtak .st-tabs button { flex: 1; min-height: 44px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--st-muted); }
+.simtak .st-tabs button[aria-selected="true"] { color: var(--st-text); border-bottom-color: var(--st-accent); }
+
+.simtak .st-play { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
+.simtak .st-play .st-clock { flex: 1; }
+
+.simtak .st-list { list-style: none; margin: 0; padding: 0; }
+.simtak .st-list li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; }
+.simtak .st-list li:hover { background: var(--st-raised); }
+.simtak .st-list .st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simtak .st-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; background: var(--st-accent); }
+.simtak .st-message { background: var(--st-raised); border-radius: 8px; padding: 7px 10px; font-size: .88rem; }
+.simtak .st-message time, .simtak .st-events time { color: var(--st-muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+
+/* The timeline */
+.simtak .st-timeline { --st-label: 118px; display: flex; flex-direction: column; min-height: 0; }
+.simtak .st-lanes { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.simtak .st-lane { display: flex; height: 28px; border-bottom: 1px solid #222c35; }
+.simtak .st-ruler { position: sticky; top: 0; z-index: 3; background: var(--st-panel); height: 24px; }
+.simtak .st-flags { height: 22px; }
+.simtak .st-lane-label { flex: 0 0 var(--st-label); min-width: 0; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: .8rem; }
+.simtak .st-lane-label span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simtak .st-track { position: relative; flex: 1; min-width: 0; margin-right: 10px; }
+.simtak .st-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--st-line); font-size: .7rem; line-height: 22px; color: var(--st-muted); padding-left: 3px; }
+.simtak .st-flag { position: absolute; top: 2px; min-width: 4px; overflow: hidden; text-overflow: ellipsis; background: var(--st-warn); color: #111; font-size: .66rem; line-height: 16px; font-weight: 700; padding: 0 2px 0 4px; border-radius: 0 4px 4px 0; white-space: nowrap; }
+.simtak .st-bar { position: absolute; top: 5px; height: 18px; border-radius: 4px; background: rgba(79, 163, 224, .55); border: 1px solid rgba(255, 255, 255, .25); }
+.simtak .st-circling { position: absolute; top: 6px; height: 16px; background: repeating-linear-gradient(135deg, rgba(120, 190, 255, .9) 0 4px, rgba(60, 120, 200, .9) 4px 8px); }
+.simtak .st-order { position: absolute; top: 8px; height: 12px; width: 2px; background: rgba(255, 255, 255, .85); }
+.simtak .st-chat { position: absolute; top: 8px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #ccc; border: 2px solid #222; }
+.simtak .st-chat.sent { background: var(--st-accent); }
+.simtak .st-playhead { position: absolute; top: 0; bottom: 0; left: var(--st-label); right: 10px; pointer-events: none; z-index: 4; }
+.simtak .st-playhead i { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; transition: left 1s linear; }
+.simtak .st-events { position: relative; list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; font-size: .86rem; }
+.simtak .st-events li { display: flex; gap: 6px; padding: 5px 12px; border-bottom: 1px solid #222c35; }
+.simtak .st-events li.past { opacity: .55; }
+.simtak .st-events time { flex: 0 0 52px; }
+
+/* The bar at the bottom of the map. CloudTAK's own box has 8px of padding around it. */
+.simtak.simtak-bar { position: relative; display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }
+.simtak-bar button { min-height: 36px; }
+.simtak-bar .st-wide { width: calc(100vw - 920px); min-width: 480px; max-width: 1100px; display: flex; align-items: center; gap: 8px; }
+.simtak-bar .st-wide .st-clock { flex: 1; }
+.simtak-bar .st-above { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; gap: 6px; white-space: normal; }
+.simtak-bar .st-feed { align-self: center; max-width: 520px; background: rgba(20, 24, 30, .92); border: 1px solid var(--st-line); border-radius: 8px; padding: 6px 10px; font-size: .85rem; }
+.simtak-bar .st-feed time { color: var(--st-muted); margin-right: 6px; }
+.simtak-bar .st-drawer { background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 8px; overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.simtak-bar .st-drawer .st-timeline { height: min(210px, 26vh); }
+
+/* On a phone CloudTAK gives a menu no frame of its own: a sheet with the map in view above it. */
+@media (max-width: 600px) {
+    .simtak.simtak-panel {
+        position: fixed; inset: auto 0 0 0; height: 55dvh; z-index: 1030;
+        border-top: 1px solid var(--st-line); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .6);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .simtak.simtak-panel.st-peek { height: 40dvh; }
+    .simtak button { min-height: 44px; }
+    .simtak-bar button { min-height: 38px; }
+    .simtak-bar .st-above { left: 50%; right: auto; transform: translateX(-50%); width: calc(100vw - 24px); }
+}

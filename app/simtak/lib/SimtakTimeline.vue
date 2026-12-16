@@ -1,0 +1,156 @@
+<template>
+    <div class='st-timeline'>
+        <div
+            v-if='!state.timeline'
+            class='st-muted p-2'
+        >
+            Loading the timeline…
+        </div>
+        <div
+            v-else-if='view === "lanes"'
+            class='st-lanes'
+        >
+            <div class='st-lane st-ruler'>
+                <div class='st-lane-label' />
+                <div class='st-track'>
+                    <div
+                        v-for='t in ticks'
+                        :key='t'
+                        class='st-tick'
+                        :style='{ left: at(t) }'
+                        v-text='clock(t)'
+                    />
+                </div>
+            </div>
+            <div
+                v-if='flags.length'
+                class='st-lane st-flags'
+            >
+                <div class='st-lane-label st-muted'>
+                    <span>Events</span>
+                </div>
+                <div class='st-track'>
+                    <div
+                        v-for='(f, i) in flags'
+                        :key='i'
+                        class='st-flag'
+                        :style='{ left: at(f.t), maxWidth: at(f.room) }'
+                        :title='`${clock(f.t)} ${f.label}`'
+                        v-text='f.label'
+                    />
+                </div>
+            </div>
+            <div class='st-lane'>
+                <div class='st-lane-label st-muted'>
+                    <span>Messages</span>
+                </div>
+                <div class='st-track'>
+                    <div
+                        v-for='(m, i) in state.timeline.messages'
+                        :key='i'
+                        class='st-chat'
+                        :class='{ sent: m.t <= elapsed }'
+                        :style='{ left: at(m.t) }'
+                        :title='`${clock(m.t)} ${m.from}: ${m.text}`'
+                    />
+                </div>
+            </div>
+            <div
+                v-for='(lane, i) in state.timeline.lanes'
+                :key='i'
+                class='st-lane'
+            >
+                <div
+                    class='st-lane-label'
+                    :title='lane.label'
+                >
+                    <span
+                        class='st-dot'
+                        :style='{ background: colors.get(lane.label) }'
+                    />
+                    <span v-text='lane.label' />
+                </div>
+                <div class='st-track'>
+                    <div
+                        class='st-bar'
+                        :style='{ left: at(lane.from), right: 0 }'
+                    />
+                    <div
+                        v-for='c in lane.circling'
+                        :key='`c${c[0]}`'
+                        class='st-circling'
+                        :style='{ left: at(c[0]), width: at(c[1] - c[0]) }'
+                        title='Circling or flying a pattern'
+                    />
+                    <div
+                        v-for='t in lane.orders'
+                        :key='t'
+                        class='st-order'
+                        :style='{ left: at(t) }'
+                        :title='`${clock(t)} New order`'
+                    />
+                </div>
+            </div>
+            <div class='st-playhead'>
+                <i :style='{ left: at(elapsed) }' />
+            </div>
+        </div>
+        <ul
+            v-else
+            ref='events'
+            class='st-events'
+        >
+            <li
+                v-for='(e, i) in list'
+                :key='i'
+                :class='{ past: e.t <= elapsed }'
+            >
+                <time>{{ clock(e.t) }}</time>
+                <span><b>{{ e.who }}</b> {{ e.what }}</span>
+            </li>
+        </ul>
+    </div>
+</template>
+
+<script setup lang='ts'>
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import { clock, state } from './store.ts';
+
+defineProps<{ view: 'lanes' | 'list' }>();
+
+const duration = computed(() => Math.max(1, state.exercise?.duration ?? 1));
+const elapsed = computed(() => state.exercise?.elapsed ?? 0);
+const at = (t: number) => `${String(Math.min(100, 100 * t / duration.value))}%`;
+
+const ticks = computed(() => {
+    const gap = [15, 30, 60, 120, 300, 600].map((s) => s * 1000).find((s) => duration.value / s <= 5) ?? 1_200_000;
+    const out: number[] = [];
+    // None right at the end: its time would not fit
+    for (let t = 0; t < duration.value * 0.93; t += gap) out.push(t);
+    return out;
+});
+// Things that are there from the start are not events
+const flags = computed(() => {
+    const found = (state.timeline?.events ?? []).filter((e) => e.t > 5000).sort((a, b) => a.t - b.t);
+    // Each has the room up to the next one
+    return found.map((e, i) => ({ ...e, room: (found[i + 1]?.t ?? duration.value) - e.t }));
+});
+const colors = computed(() => new Map((state.exercise?.units ?? []).map((u) => [u.callsign, u.color])));
+const list = computed(() => {
+    if (!state.timeline) return [];
+    return [
+        ...state.timeline.lanes.map((l) => ({ t: l.from, who: l.label, what: 'appears' })),
+        ...state.timeline.events.map((e) => ({ t: e.t, who: e.label, what: 'on the map' })),
+        ...state.timeline.messages.map((m) => ({ t: m.t, who: `${m.from}:`, what: m.text })),
+    ].sort((a, b) => a.t - b.t);
+});
+
+// The list follows the clock: what comes next stays in view
+const events = useTemplateRef<HTMLElement>('events');
+const past = computed(() => list.value.filter((e) => e.t <= elapsed.value).length);
+watch([past, events], async () => {
+    await nextTick();
+    const row = events.value?.children[Math.max(0, past.value - 2)] as HTMLElement | undefined;
+    if (row && events.value) events.value.scrollTop = row.offsetTop;
+});
+</script>

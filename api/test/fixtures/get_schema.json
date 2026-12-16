@@ -2463,5 +2463,35 @@
         "body": true,
         "query": false,
         "res": true
+    },
+    "GET /simtak/scenarios": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/scenarios/:scenario": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/exercise": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/exercise": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/exercise/:command": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "DELETE /simtak/exercise": {
+        "body": false,
+        "query": false,
+        "res": true
     }
 }
