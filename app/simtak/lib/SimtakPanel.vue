@@ -92,6 +92,11 @@
                         @click='chosen = t'
                     >
                         {{ t }}
+                        <IconAlertTriangle
+                            v-if='t === "Units" && alarm.size'
+                            class='st-alarm'
+                            :size='16'
+                        />
                         <span
                             v-if='t !== "Timeline"'
                             class='st-count'
@@ -109,6 +114,13 @@
                             @click='view = "lanes"'
                         >
                             Lanes
+                        </button>
+                        <button
+                            type='button'
+                            :aria-pressed='view === "heights"'
+                            @click='view = "heights"'
+                        >
+                            Heights
                         </button>
                         <button
                             type='button'
@@ -148,22 +160,59 @@
                             <time>{{ clock(m.t) }}</time><b>{{ m.from }}:</b> {{ m.text }}
                         </div>
                     </template>
-                    <ul
-                        v-else
-                        class='st-list'
-                    >
-                        <li
-                            v-for='u in ex.units'
-                            :key='u.uid'
+                    <template v-else>
+                        <div
+                            v-for='c in ex.conflicts.filter((x) => x.now)'
+                            :key='`${c.a} ${c.b}`'
+                            class='st-conflict'
+                            role='status'
                         >
-                            <span
-                                class='st-dot'
-                                :style='{ background: u.color }'
-                            />
-                            <span class='st-name'>{{ u.callsign }} <span class='st-muted'>{{ u.label }}</span></span>
-                            <span class='st-muted text-nowrap'>{{ u.moving ? `${Math.round(u.speed * 2.237)} mph` : 'still' }}</span>
-                        </li>
-                    </ul>
+                            <IconAlertTriangle :size='18' />
+                            <span><b>Too close: {{ c.names.join(' and ') }}</b><br>{{ feet(c.distance) }} apart, {{ feet(c.height) }} in height</span>
+                        </div>
+                        <ul class='st-list'>
+                            <li
+                                v-for='u in byHeight'
+                                :key='u.uid'
+                                :class='{ "st-red": alarm.has(u.uid) }'
+                            >
+                                <span
+                                    class='st-dot'
+                                    :style='{ background: u.color }'
+                                />
+                                <span class='st-name'>{{ u.callsign }} <span class='st-muted'>{{ u.label }}</span></span>
+                                <span class='text-end text-nowrap'>
+                                    <b v-if='u.air'>{{ heightText(u) }}</b>
+                                    <span class='st-muted d-block'>{{ u.moving ? `${Math.round(u.speed * 2.237)} mph` : 'still' }}</span>
+                                </span>
+                            </li>
+                        </ul>
+                        <div class='st-limits'>
+                            <span>Too close is within</span>
+                            <label><input
+                                v-model='typed.distance'
+                                type='number'
+                                min='0'
+                                max='100000'
+                                step='100'
+                                aria-label='Feet apart'
+                                @change='limit'
+                            > ft</label>
+                            <span>and</span>
+                            <label><input
+                                v-model='typed.height'
+                                type='number'
+                                min='0'
+                                max='50000'
+                                step='50'
+                                aria-label='Feet in height'
+                                @change='limit'
+                            > ft in height</label>
+                        </div>
+                        <p class='st-muted'>
+                            Heights are above the ground. For training only, not for separating real aircraft. Aircraft at ground level are not checked.
+                        </p>
+                    </template>
                     <p class='st-muted mt-auto'>
                         Only you see this. {{ ex.messages.toLocaleString() }} updates would have gone to TAK.
                     </p>
@@ -244,7 +293,7 @@
                         Zoom to it
                     </button>
                 </template>
-                <template v-else>
+                <template v-else-if='state.step === 3'>
                     <label class='st-field'>
                         Turn it to fit the ground: <b>{{ state.turn }}°</b>
                         <input
@@ -269,6 +318,115 @@
                     >
                         <b>{{ picked.title }}</b><br>{{ picked.about }} {{ picked.units }} units, {{ minutes(picked) }} min.
                     </p>
+                    <p class='st-muted'>
+                        Something in an odd place, like water in a field? Press Next to move it.
+                    </p>
+                    <button
+                        type='button'
+                        :disabled='state.busy'
+                        @click='play'
+                    >
+                        <IconPlayerPlayFilled :size='16' /> Just go with it
+                    </button>
+                </template>
+                <template v-else>
+                    <div
+                        class='st-tap'
+                        :class='{ done: !chosenItem }'
+                    >
+                        {{ chosenItem ? `Click the map where ${chosenItem.label} should be.` : 'Drag anything on the map to where it makes sense, or pick it here and then click the map.' }}
+                    </div>
+                    <p class='st-muted'>
+                        What is in a flood or fire moves along with it, and units go to the new place. Edit changes a unit's name, type or height.
+                    </p>
+                    <button
+                        type='button'
+                        :disabled='state.finding'
+                        @click='findSpots'
+                    >
+                        {{ state.finding ? 'Looking…' : 'Find staging spots' }}
+                    </button>
+                    <p
+                        v-if='state.missing'
+                        class='st-muted'
+                    >
+                        {{ state.missing }}
+                    </p>
+                    <p
+                        v-if='Object.keys(state.staged).length'
+                        class='st-muted'
+                    >
+                        Likely places only: nobody checked for wires, traffic or permission. Map data © OpenStreetMap, OpenMapTiles, OpenFreeMap; OurAirports.
+                    </p>
+                    <div class='d-flex gap-2'>
+                        <button
+                            type='button'
+                            class='st-second flex-fill'
+                            @click='zoomTo'
+                        >
+                            Zoom to it
+                        </button>
+                        <button
+                            type='button'
+                            class='st-second flex-fill'
+                            :disabled='!Object.keys(state.moves).length'
+                            @click='putBack'
+                        >
+                            Put all back
+                        </button>
+                    </div>
+                    <div
+                        class='st-pick'
+                        role='group'
+                        aria-label='Things to move'
+                    >
+                        <div
+                            v-for='i in movable'
+                            :key='i.item'
+                            class='st-row'
+                        >
+                            <button
+                                type='button'
+                                :aria-pressed='state.moving === i.item'
+                                @click='choose(i.item)'
+                            >
+                                <span
+                                    class='st-dot'
+                                    :style='{ background: COLORS[i.kind] }'
+                                />
+                                <span class='st-name'>{{ i.label || i.kind }}<small v-if='state.edits[i.item]'>{{ changeText(i.item) }}</small><small v-if='state.staged[i.item]'>{{ spotText(i.item) }}</small></span>
+                                <span
+                                    v-if='state.moves[i.item] && !state.staged[i.item]'
+                                    class='st-muted'
+                                >moved</span>
+                            </button>
+                            <button
+                                v-if='(state.staged[i.item]?.spots.length ?? 0) > 1'
+                                type='button'
+                                class='st-other'
+                                :title='`Another place for ${i.label}`'
+                                @click='nextSpot(i.item)'
+                            >
+                                Other
+                            </button>
+                            <button
+                                v-if='i.kind === "unit"'
+                                type='button'
+                                class='st-other'
+                                :aria-expanded='editing === i.item'
+                                :title='`Change the name, type or height of ${i.label}`'
+                                @click='editing = editing === i.item ? null : i.item'
+                            >
+                                Edit
+                            </button>
+                            <SimtakEdit
+                                v-if='editing === i.item'
+                                :key='`edit${i.item}`'
+                                :item='i.item'
+                                @done='editing = null'
+                            />
+                        </div>
+                    </div>
                 </template>
                 <p
                     v-if='state.version && state.step === 1'
@@ -294,7 +452,7 @@
                     Back
                 </button>
                 <button
-                    v-if='state.step < 3'
+                    v-if='state.step < 4'
                     type='button'
                     :disabled='state.step === 1 ? !picked : !state.place'
                     @click='goTo(state.step + 1)'
@@ -315,16 +473,18 @@
 </template>
 
 <script setup lang='ts'>
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
+import { IconAlertTriangle, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
+import SimtakEdit from './SimtakEdit.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
-import { cancelPlacing, clock, goTo, loadScenarios, pause, pick, play, reset, resume, setTurn, startPlacing, state, stop, zoomTo } from './store.ts';
+import { choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setTurn, startPlacing, state, stop, tooClose, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
+import { COLORS } from './layers.ts';
 import { wide } from './wide.ts';
 
 const STATUS: Record<string, string> = { starting: 'Starting', playing: 'Playing', paused: 'Paused', finished: 'Finished' };
-const STEPS = ['Scenario', 'Place', 'Turn'];
+const STEPS = ['Scenario', 'Place', 'Turn', 'Adjust'];
 
 const router = useRouter();
 const body = useTemplateRef<HTMLElement>('body');
@@ -342,7 +502,36 @@ const minutes = (s: Scenario) => Math.round(s.duration / 60000);
 const tabs = computed(() => wide.value ? ['Messages', 'Units'] : ['Messages', 'Units', 'Timeline']);
 const chosen = ref('Messages');
 const tab = computed(() => tabs.value.includes(chosen.value) ? chosen.value : 'Messages');
-const view = ref<'lanes' | 'list'>('lanes');
+const view = ref<'lanes' | 'heights' | 'list'>('lanes');
+
+/** Highest first, so the list reads like the stack of aircraft; those on the ground below */
+const byHeight = computed(() => [...(state.exercise?.units ?? [])].sort((a, b) => b.alt - a.alt || Number(b.air) - Number(a.air)));
+const alarm = computed(tooClose);
+// Kept apart from the limits in use: the report every second must not undo what is being typed
+const typed = reactive({ ...state.limits });
+watch([() => state.limits.distance, () => state.limits.height], ([distance, height]) => { Object.assign(typed, { distance, height }); });
+function limit(): void {
+    // An emptied field is '', whatever its type says
+    if (Object.values(typed).every((n) => typeof n === 'number' && n >= 0)) void setLimits({ ...typed });
+    else Object.assign(typed, state.limits);
+}
+// What happened first, then the units
+const editing = ref<number | null>(null);
+/** What a unit was and is now */
+function changeText(item: number): string {
+    const was = state.units.find((u) => u.item === item), now = state.edits[item];
+    if (!was || !now) return '';
+    const type = state.types.find((t) => t.id === now.type)?.label ?? now.type;
+    return [now.callsign !== was.callsign ? `was ${was.callsign}` : '', now.type !== was.type ? `now ${type}` : '', now.heights.some((h, i) => h !== was.heights[i][1]) ? 'other heights' : ''].filter(Boolean).join(', ');
+}
+const movable = computed(() => placedItems().sort((a, b) => Number(a.kind === 'unit') - Number(b.kind === 'unit')));
+function spotText(item: number): string {
+    const s = state.staged[item];
+    const spot = s?.spots[s.at];
+    if (!spot) return 'No suitable place nearby, left where it is';
+    return `${spot.what}${spot.name && spot.name !== spot.what ? `: ${spot.name}` : ''} · ${spot.metres < 160 ? `${String(Math.round(spot.metres * 0.328) * 10)} ft` : `${(spot.metres / 1609.34).toFixed(1)} mi`} away`;
+}
+const chosenItem = computed(() => placedItems().find((i) => i.item === state.moving));
 
 watch(() => state.step, () => { body.value?.scrollTo(0, 0); });
 
@@ -356,8 +545,7 @@ function cancel(): void {
 
 onMounted(() => {
     void loadScenarios();
-    // Back to the step they were on, still waiting for a click if that is what it needs
-    if (!state.exercise && state.step === 2 && !state.place) startPlacing();
+    panelOpen(true);
 });
-onUnmounted(cancelPlacing);
+onUnmounted(() => { panelOpen(false); });
 </script>

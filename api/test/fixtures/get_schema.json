@@ -2493,5 +2493,20 @@
         "body": false,
         "query": false,
         "res": true
+    },
+    "POST /simtak/staging": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/timeline": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/limits": {
+        "body": true,
+        "query": false,
+        "res": true
     }
 }

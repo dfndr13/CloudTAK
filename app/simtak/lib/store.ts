@@ -1,28 +1,35 @@
 import { reactive } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
 import { call } from './host.ts';
-import { SimtakLayers } from './layers.ts';
+import { SimtakLayers, toScenario } from './layers.ts';
 
 export type Scenario = { id: string; title: string; group: string; about: string; duration: number; units: number };
-export type PreviewItem = { kind: string; label: string; east: number; north: number; radius: number };
+export type Spot = { name: string; what: string; metres: number; lat: number; lon: number };
+export type PreviewItem = { item: number; kind: string; label: string; east: number; north: number; radius: number };
 export type Timeline = {
-    lanes: Array<{ label: string; from: number; orders: number[]; circling: number[][] }>;
+    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][] }>;
     events: Array<{ t: number; label: string }>;
     messages: Array<{ t: number; from: string; text: string }>;
 };
 export type Unit = {
     uid: string; callsign: string; type: string; label: string; affiliation: string; color: string; glyph: string; sidc: string;
-    lat: number; lon: number; alt: number; moving: boolean; course: number; speed: number;
+    lat: number; lon: number; air: boolean; alt: number; altTarget: number | null; moving: boolean; course: number; speed: number;
 };
+export type Limits = { distance: number; height: number };
+export type Conflict = { a: string; b: string; names: string[]; from: number; to: number; now: boolean; distance: number; height: number; closest: number };
 export type Hazard = { id: string; kind: string; label: string; lat: number; lon: number; color: string; ring: number[][] };
 export type Line = { id: string; label: string; color: string; from: number[]; to: number[] };
 export type Exercise = {
     id: string; scenario: string; title: string; status: string; error: string;
     lat: number; lon: number; turn: number; elapsed: number; duration: number; messages: number;
-    units: Unit[]; hazards: Hazard[]; lines: Line[];
+    units: Unit[]; hazards: Hazard[]; lines: Line[]; limits: Limits; conflicts: Conflict[];
     comms: Array<{ from: string; text: string; kind: string; t: number }>;
 };
-type Detail = { preview: PreviewItem[]; timeline: Timeline };
+/** A unit that can be changed: [time, feet] at the start, then at every order to climb or descend */
+export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][] };
+export type Edit = { item: number; callsign: string; type: string; heights: number[] };
+export type UnitType = { id: string; label: string; air: boolean };
+type Detail = { preview: PreviewItem[]; timeline: Timeline; units: UnitPlan[] };
 type Answer = { exercise: Exercise | null };
 
 const POLL_MS = 1000;
@@ -32,12 +39,29 @@ export const state = reactive({
     scenarios: [] as Scenario[],
     picked: '',
     preview: [] as PreviewItem[],
-    /** What happens when, for the scenario named in timelineOf */
+    types: [] as UnitType[],
+    /** The units of the picked scenario as written, and what was changed */
+    units: [] as UnitPlan[],
+    edits: {} as Record<number, Edit>,
+    /** What happens when, for the exercise with the id in timelineOf */
     timeline: null as Timeline | null,
     timelineOf: '',
     /** The bottom timeline is showing */
     timelineOpen: true,
-    /** The wizard: 1 scenario, 2 place, 3 turn */
+    /** Things moved from where the scenario has them, by item, in metres before turning */
+    moves: {} as Record<number, { east: number; north: number; alone?: boolean }>,
+    /** Staging spots found for things, and which one each is at */
+    staged: {} as Record<number, { spots: Spot[]; at: number }>,
+    /** Everything the staging spots moved, also what went along */
+    stagedMoves: [] as number[],
+    finding: false,
+    /** What could not be looked up */
+    missing: '',
+    /** Aircraft within both of these are too close, in feet */
+    limits: { distance: 500, height: 100 } as Limits,
+    /** The item being moved */
+    moving: null as number | null,
+    /** The wizard: 1 scenario, 2 place, 3 turn, 4 adjust */
     step: 1,
     place: null as { lat: number; lon: number } | null,
     turn: 0,
@@ -51,6 +75,7 @@ let api: PluginAPI | undefined;
 let layers: SimtakLayers | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let stopPlacing: (() => void) | undefined;
+let stopAdjusting: (() => void) | undefined;
 // An answer to an older question must not undo a newer button press.
 let turnstile = 0;
 
@@ -64,6 +89,7 @@ export function attach(host: PluginAPI): void {
 export function detach(): void {
     clearTimeout(timer);
     cancelPlacing();
+    endAdjusting();
     turnstile++;
     try { layers?.remove(); } catch { /* map gone */ }
     layers = undefined;
@@ -71,19 +97,23 @@ export function detach(): void {
     state.exercise = null;
 }
 
+/** The setup is only on the map while the panel is open; an exercise stays until it is stopped */
+let panel = false;
+
 function draw(): void {
     if (!api) return;
     try {
         layers ??= new SimtakLayers(api.map);
-        if (state.exercise) layers.exercise(state.exercise);
-        else if (state.place) layers.preview(state.preview, state.place, state.turn);
+        if (state.exercise) layers.exercise(state.exercise, tooClose());
+        else if (panel && state.place) layers.preview(placedItems(), state.place, state.turn, state.moving);
         else layers.clear();
     } catch { /* the map is loading or changing its basemap: drawn on the next go */ }
 }
 
 function show(exercise: Exercise | null): void {
     state.exercise = exercise;
-    if (exercise && state.timelineOf !== exercise.scenario) void loadTimeline(exercise.scenario);
+    if (exercise) state.limits = exercise.limits;
+    if (exercise && state.timelineOf !== exercise.id) void loadTimeline(exercise.id);
     draw();
     clearTimeout(timer);
     if (exercise && exercise.status !== 'failed') timer = setTimeout(() => { void poll(); }, POLL_MS);
@@ -94,8 +124,10 @@ async function loadTimeline(id: string): Promise<void> {
     state.timelineOf = id;
     state.timeline = null;
     try {
-        const { timeline } = await call<Detail>(`scenarios/${encodeURIComponent(id)}`);
-        if (state.timelineOf === id) state.timeline = timeline;
+        const { timeline } = await call<{ timeline: Timeline | null }>('timeline');
+        if (state.timelineOf !== id) return;
+        state.timeline = timeline;
+        if (!timeline) state.timelineOf = '';
     } catch {
         if (state.timelineOf === id) state.timelineOf = '';     // tried again at the next report
     }
@@ -122,7 +154,8 @@ async function poll(): Promise<void> {
 export async function loadScenarios(): Promise<void> {
     if (state.scenarios.length) return;
     try {
-        const list = await call<{ version: string; items: Scenario[] }>('scenarios');
+        const list = await call<{ version: string; types: UnitType[]; items: Scenario[] }>('scenarios');
+        state.types = list.types;
         state.version = list.version;
         state.scenarios = list.items;
     } catch (err) {
@@ -131,17 +164,18 @@ export async function loadScenarios(): Promise<void> {
 }
 
 export async function pick(id: string): Promise<void> {
+    if (id !== state.picked) { forgetMoves(); state.edits = {}; }
     state.picked = id;
     state.preview = [];
+    state.units = [];
     state.error = '';
     draw();
     if (!id) return;
     try {
-        const { preview, timeline } = await call<Detail>(`scenarios/${encodeURIComponent(id)}`);
+        const { preview, units } = await call<Detail>(`scenarios/${encodeURIComponent(id)}`);
         if (state.picked !== id) return;
         state.preview = preview;
-        state.timeline = timeline;
-        state.timelineOf = id;
+        state.units = units;
         draw();
     } catch (err) {
         state.error = text(err);
@@ -149,6 +183,8 @@ export async function pick(id: string): Promise<void> {
 }
 
 export function setTurn(turn: number): void {
+    // The spots are real places: they don't turn along
+    if (state.stagedMoves.length || Object.keys(state.staged).length) unstage();
     state.turn = turn;
     draw();
 }
@@ -166,6 +202,7 @@ export function startPlacing(): void {
         const edge = box.getBoundingClientRect();
         const at = map.unproject([e.clientX - edge.left, e.clientY - edge.top]).wrap();
         state.place = { lat: at.lat, lon: at.lng };
+        forgetMoves();
         cancelPlacing();
         draw();
     };
@@ -188,17 +225,256 @@ export function cancelPlacing(): void {
 
 export function goTo(step: number): void {
     cancelPlacing();
+    endAdjusting();
     state.step = step;
+    if (step === 4) startAdjusting();
     if (step === 2 && !state.place) startPlacing();
 }
 
 /** Forget the choices made so far */
 export function reset(): void {
     cancelPlacing();
+    endAdjusting();
     state.place = null;
     state.turn = 0;
     state.step = 1;
     void pick('');
+}
+
+/** Everything in the scenario, where it has been moved to */
+export function placedItems(): PreviewItem[] {
+    return state.preview.map((i) => ({ ...i, label: state.edits[i.item]?.callsign ?? i.label, east: i.east + (state.moves[i.item]?.east ?? 0), north: i.north + (state.moves[i.item]?.north ?? 0) }));
+}
+
+/** What goes along when this is moved: whatever is in the same spot, and what is in a fire or flood */
+function together(item: number): number[] {
+    const all = placedItems();
+    const within = (a: PreviewItem, b: PreviewItem, metres: number) => Math.hypot(a.east - b.east, a.north - b.north) <= metres;
+    const set = new Set(all.filter((i) => i.item === item));
+    const sameSpot = () => { for (const a of [...set]) for (const b of all) if (within(a, b, 30)) set.add(b); };
+    sameSpot();
+    for (const a of [...set]) {
+        if (a.kind !== 'fire' && a.kind !== 'flood') continue;
+        for (const b of all) if (b.kind !== 'unit' && b.kind !== 'zone' && within(a, b, a.radius)) set.add(b);
+    }
+    sameSpot();
+    return [...set].map((i) => i.item);
+}
+
+/** Step 4: drag something, or click it and then click where it should go */
+function startAdjusting(): void {
+    if (!api || stopAdjusting) return;
+    const map = api.map;
+    const box = map.getCanvasContainer();
+    type Drag = { item: number; group: number[]; from: typeof state.moves; grab: { east: number; north: number }; x: number; y: number; far: boolean };
+    let drag: Drag | undefined;
+    let pressed = { x: 0, y: 0 };
+    let swallow = false;        // the click that ends a press on something of ours
+    let frame = 0;
+
+    const local = (e: MouseEvent) => {
+        const edge = box.getBoundingClientRect();
+        const at = map.unproject([e.clientX - edge.left, e.clientY - edge.top]).wrap();
+        return state.place ? toScenario({ lat: at.lat, lon: at.lng }, state.place, state.turn) : { east: 0, north: 0 };
+    };
+    const shift = (group: number[], from: typeof state.moves, east: number, north: number) => {
+        const next = { ...from };
+        for (const i of group) next[i] = { ...from[i], east: (from[i]?.east ?? 0) + east, north: (from[i]?.north ?? 0) + north };
+        state.moves = next;
+        // Moved by hand now
+        for (const i of group) if (state.staged[i]) state.staged = Object.fromEntries(Object.entries(state.staged).filter(([k]) => Number(k) !== i));
+        if (state.stagedMoves.some((i) => group.includes(i))) state.stagedMoves = state.stagedMoves.filter((i) => !group.includes(i));
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(draw);
+    };
+    const down = (e: PointerEvent) => {
+        swallow = false;
+        pressed = { x: e.clientX, y: e.clientY };
+        if (!e.isPrimary) { drag = undefined; return; }         // a second finger: zooming the map
+        if (e.button !== 0) return;
+        const edge = box.getBoundingClientRect();
+        const item = layers?.itemAt(e.clientX - edge.left, e.clientY - edge.top, e.pointerType === 'mouse' ? 4 : 14);
+        if (item === undefined) return;
+        drag = { item, group: together(item), from: state.moves, grab: local(e), x: e.clientX, y: e.clientY, far: false };
+    };
+    const move = (e: PointerEvent) => {
+        if (!drag || !e.isPrimary) return;
+        if (!drag.far && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 6) return;
+        drag.far = true;
+        state.moving = drag.item;
+        const to = local(e);
+        shift(drag.group, drag.from, to.east - drag.grab.east, to.north - drag.grab.north);
+    };
+    const up = (e: PointerEvent) => {
+        if (!drag || !e.isPrimary) return;
+        // Something else is waiting for its place, and this is it: the click puts it there
+        if (!drag.far && state.moving !== null && state.moving !== drag.item) { drag = undefined; return; }
+        // Only clicked: it waits for a click where it should go
+        state.moving = drag.far || state.moving === drag.item ? null : drag.item;
+        drag = undefined;
+        swallow = true;
+        draw();
+    };
+    const lost = () => { drag = undefined; };
+    // The map must not move along with what is being dragged
+    const hold = (e: Event) => { if (drag) e.stopImmediatePropagation(); };
+    const click = (e: MouseEvent) => {
+        const still = Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 6;
+        if (swallow) { swallow = false; e.stopImmediatePropagation(); return; }
+        if (state.moving === null || !still) return;
+        e.stopImmediatePropagation();
+        const item = placedItems().find((i) => i.item === state.moving);
+        const to = local(e);
+        if (item) shift(together(item.item), state.moves, to.east - item.east, to.north - item.north);
+        state.moving = null;
+    };
+    box.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', lost);
+    box.addEventListener('mousedown', hold, true);
+    box.addEventListener('touchstart', hold, true);
+    box.addEventListener('click', click, true);
+    stopAdjusting = () => {
+        cancelAnimationFrame(frame);
+        box.removeEventListener('pointerdown', down, true);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', lost);
+        box.removeEventListener('mousedown', hold, true);
+        box.removeEventListener('touchstart', hold, true);
+        box.removeEventListener('click', click, true);
+    };
+}
+
+function endAdjusting(): void {
+    stopAdjusting?.();
+    stopAdjusting = undefined;
+    state.moving = null;
+}
+
+/** Choose what to move from the list; again to leave it */
+export function choose(item: number): void {
+    state.moving = state.moving === item ? null : item;
+    draw();
+}
+
+const asMoves = () => Object.entries(state.moves).map(([item, m]) => ({ item: Number(item), ...m }));
+
+function forgetMoves(): void {
+    state.moves = {};
+    state.staged = {};
+    state.stagedMoves = [];
+    state.missing = '';
+}
+
+/** Undo the staging spots, but not what was moved by hand */
+function unstage(): void {
+    state.moves = Object.fromEntries(Object.entries(state.moves).filter(([i]) => !state.stagedMoves.includes(Number(i))));
+    state.staged = {};
+    state.stagedMoves = [];
+    state.missing = '';
+}
+
+/** Put a thing at one of the spots found for it */
+function putAt(item: number, spot: Spot): void {
+    const thing = placedItems().find((i) => i.item === item);
+    if (!thing || !state.place) return;
+    const to = toScenario(spot, state.place, state.turn);
+    const unit = thing.kind === 'unit';
+    const group = unit ? [item] : together(item);
+    const next = { ...state.moves };
+    for (const i of group) {
+        next[i] = { east: (next[i]?.east ?? 0) + to.east - thing.east, north: (next[i]?.north ?? 0) + to.north - thing.north };
+        // A unit that starts somewhere else still works where the scenario sends it
+        if (unit) next[i].alone = true;
+    }
+    state.moves = next;
+    state.stagedMoves = [...new Set([...state.stagedMoves, ...group])];
+}
+
+/** Airports, stations, lots and rivers for everything not moved by hand */
+export async function findSpots(): Promise<void> {
+    if (!state.place || !state.picked || state.finding) return;
+    const asked = { id: state.picked, place: state.place, turn: state.turn };
+    unstage();
+    state.moving = null;
+    state.finding = true;
+    state.error = '';
+    draw();
+    try {
+        const found = await call<{ items: Array<{ item: number; spots: Spot[] }>; missing: string }>('staging', 'POST',
+            { scenario: asked.id, lat: asked.place.lat, lon: asked.place.lon, turn: asked.turn, moves: asMoves(), edits: Object.values(state.edits) });
+        // They may have gone on to something else by now
+        if (state.exercise || state.picked !== asked.id || state.place !== asked.place || state.turn !== asked.turn) return;
+        state.missing = found.missing;
+        for (const { item, spots } of found.items) {
+            if (state.moves[item] && !state.stagedMoves.includes(item)) continue;       // moved by hand meanwhile
+            state.staged = { ...state.staged, [item]: { spots, at: 0 } };
+            if (spots.length) putAt(item, spots[0]);
+        }
+        draw();
+    } catch (err) {
+        state.error = text(err);
+    } finally {
+        state.finding = false;
+    }
+}
+
+/** Change a unit; what is wrong with it, or nothing if it is fine */
+export function editUnit(edit: Edit): string {
+    const plan = state.units.find((u) => u.item === edit.item);
+    if (!plan) return '';
+    const callsign = edit.callsign.trim().replace(/\s+/g, ' ');
+    if (!callsign) return 'It needs a name.';
+    const taken = state.units.some((u) => u.item !== edit.item && (state.edits[u.item]?.callsign ?? u.callsign).toLowerCase() === callsign.toLowerCase());
+    if (taken) return 'Another unit has that name.';
+    if (!edit.heights.every((h) => typeof h === 'number' && h >= 0 && h <= 60_000)) return 'Heights go from 0 to 60,000 ft.';
+    const before = state.edits[edit.item]?.type ?? plan.type;
+    const same = callsign === plan.callsign && edit.type === plan.type && edit.heights.every((h, i) => h === plan.heights[i][1]);
+    const rest = Object.fromEntries(Object.entries(state.edits).filter(([k]) => Number(k) !== edit.item));
+    state.edits = same ? rest : { ...rest, [edit.item]: { ...edit, callsign } };
+    // Another type needs another place to start from
+    if (edit.type !== before && state.staged[edit.item]) {
+        state.staged = Object.fromEntries(Object.entries(state.staged).filter(([k]) => Number(k) !== edit.item));
+        state.moves = Object.fromEntries(Object.entries(state.moves).filter(([k]) => Number(k) !== edit.item));
+        state.stagedMoves = state.stagedMoves.filter((i) => i !== edit.item);
+    }
+    draw();
+    return '';
+}
+
+export function nextSpot(item: number): void {
+    const had = state.staged[item];
+    if (!had || had.spots.length < 2) return;
+    // The next one where nobody else stands, if there is one
+    const others = placedItems().filter((i) => i.kind === 'unit' && i.item !== item);
+    const free = (spot: Spot) => {
+        if (!state.place) return true;
+        const p = toScenario(spot, state.place, state.turn);
+        return !others.some((o) => Math.hypot(o.east - p.east, o.north - p.north) < 30);
+    };
+    const order = had.spots.map((_, i) => (had.at + 1 + i) % had.spots.length);
+    const at = order.find((i) => i !== had.at && free(had.spots[i])) ?? order[0];
+    state.staged = { ...state.staged, [item]: { ...had, at } };
+    putAt(item, had.spots[at]);
+    draw();
+}
+
+export function putBack(): void {
+    forgetMoves();
+    state.moving = null;
+    draw();
+}
+
+/** The panel is closed, or open again: the map is for other things in between */
+export function panelOpen(open: boolean): void {
+    panel = open;
+    if (!open) { cancelPlacing(); endAdjusting(); }
+    draw();
+    if (!open || state.exercise) return;
+    if (state.step === 2 && !state.place) startPlacing();
+    if (state.step === 4) startAdjusting();
 }
 
 /** Show the whole scenario on the map. */
@@ -206,7 +482,7 @@ export function zoomTo(): void {
     if (!api) return;
     try {
         layers ??= new SimtakLayers(api.map);
-        layers.zoom(state.exercise, state.preview, state.place, state.turn);
+        layers.zoom(state.exercise, placedItems(), state.place, state.turn);
     } catch { /* map not ready */ }
 }
 
@@ -227,17 +503,38 @@ async function act(path: string, method: string, body?: unknown): Promise<void> 
     }
 }
 
+export async function setLimits(limits: Limits): Promise<void> {
+    if (!(limits.distance >= 0 && limits.distance <= 100_000 && limits.height >= 0 && limits.height <= 50_000)) return;
+    state.limits = limits;
+    if (state.exercise) await act('limits', 'POST', limits);
+}
+
+export const feet = (n: number) => `${Math.round(n).toLocaleString()} ft`;
+/** Units that are too close to another one now */
+export const tooClose = () => new Set((state.exercise?.conflicts ?? []).filter((c) => c.now).flatMap((c) => [c.a, c.b]));
+
+/** Height of a unit in words */
+export function heightText(u: Unit): string {
+    if (!u.air) return '';
+    const going = u.altTarget !== null && u.altTarget !== u.alt ? ` ${u.altTarget > u.alt ? '↑' : '↓'} ${feet(u.altTarget)}` : '';
+    if (u.alt > 0 || going) return `${feet(u.alt)}${going}`;
+    return u.moving ? 'At ground level' : 'On the ground';
+}
+
 export async function play(): Promise<void> {
     if (!state.place || !state.picked) return;
     cancelPlacing();
-    await act('exercise', 'POST', { scenario: state.picked, lat: state.place.lat, lon: state.place.lon, turn: state.turn });
+    endAdjusting();
+    const moves = asMoves();
+    await act('exercise', 'POST', { scenario: state.picked, lat: state.place.lat, lon: state.place.lon, turn: state.turn, moves, edits: Object.values(state.edits), limits: state.limits });
+    if (!state.exercise && state.step === 4) startAdjusting();      // it did not start
 }
 export const pause = () => act('exercise/pause', 'POST');
 export const resume = () => act('exercise/resume', 'POST');
 export async function stop(): Promise<void> {
     await act('exercise', 'DELETE');
     // Ready to play again in the same place, unless the page was reloaded in between
-    if (!state.exercise) state.step = state.picked && state.place ? 3 : 1;
+    if (!state.exercise) goTo(state.picked && state.place ? 4 : 1);
 }
 
 export function clock(ms: number): string {

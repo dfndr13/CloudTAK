@@ -87,6 +87,38 @@
 .simtak .st-message { background: var(--st-raised); border-radius: 8px; padding: 7px 10px; font-size: .88rem; }
 .simtak .st-message time, .simtak .st-events time { color: var(--st-muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
 
+/* Things to move: rows that can be pressed */
+.simtak .st-pick { display: flex; flex-direction: column; gap: 2px; }
+.simtak .st-pick button { justify-content: flex-start; gap: 10px; padding: 0 8px; min-height: 36px; background: transparent; color: var(--st-text); font-weight: 400; flex-shrink: 0; }
+.simtak .st-pick button:hover { background: var(--st-raised); }
+.simtak .st-pick button[aria-pressed="true"] { border-color: var(--st-accent); background: #1c2c3a; }
+.simtak .st-pick .st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+
+.simtak .st-row { display: flex; flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
+.simtak .st-edit { flex: 1 0 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--st-line); border-radius: 8px; background: var(--st-raised); }
+.simtak .st-edit label { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
+.simtak .st-edit label > span:first-child { flex: 0 0 112px; color: var(--st-muted); }
+.simtak .st-edit input, .simtak .st-edit select { flex: 1; min-width: 0; min-height: 38px; padding: 0 8px; border: 1px solid var(--st-line); border-radius: 6px; background: var(--st-bg); color: var(--st-text); }
+.simtak .st-row > button:first-child { flex: 1; min-width: 0; min-height: 40px; }
+.simtak .st-row small { display: block; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simtak .st-row .st-edit button { justify-content: center; text-align: center; font-weight: 600; }
+.simtak .st-row .st-edit button[type='submit'] { background: var(--st-accent); color: #fff; }
+.simtak .st-row .st-other { font-size: 12px; border: 1px solid var(--st-line); }
+
+/* Aircraft too close together */
+.simtak .st-conflict { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid #e5584a; border-radius: 8px; background: #3a1d1b; flex-shrink: 0; }
+.simtak .st-conflict svg, .simtak .st-alarm { color: #ff8a7d; flex-shrink: 0; }
+.simtak .st-list li.st-red { background: #3a1d1b; border-radius: 6px; }
+.simtak .st-limits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .86rem; }
+.simtak .st-limits label { display: flex; align-items: center; gap: 4px; }
+.simtak .st-limits input { width: 76px; min-height: 34px; padding: 0 6px; border: 1px solid var(--st-line); border-radius: 6px; background: var(--st-raised); color: var(--st-text); }
+.simtak .st-close { position: absolute; top: 2px; bottom: 2px; min-width: 4px; border-radius: 2px; background: #e5584a; }
+.simtak .st-heights { position: relative; flex: 1; min-height: 190px; overflow: hidden; }
+.simtak .st-heights svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.simtak .st-heights text { fill: var(--st-muted); font-size: 11px; }
+.simtak .st-heights .st-who { fill: var(--st-text); }
+.simtak .st-tip { position: absolute; z-index: 1; pointer-events: none; max-width: 230px; padding: 6px 8px; border: 1px solid var(--st-line); border-radius: 6px; background: var(--st-panel); font-size: .8rem; }
+
 /* The timeline */
 .simtak .st-timeline { --st-label: 118px; display: flex; flex-direction: column; min-height: 0; }
 .simtak .st-lanes { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }

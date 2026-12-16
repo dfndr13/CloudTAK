@@ -6,7 +6,7 @@ import type { App } from 'vue';
 import { markRaw, watch } from 'vue';
 import type { WatchStopHandle } from 'vue';
 import type { PluginAPI, PluginInstance } from '@tak-ps/cloudtak';
-import { IconFlag } from '@tabler/icons-vue';
+import { IconSimtak } from './lib/icon.ts';
 import SimtakPanel from './lib/SimtakPanel.vue';
 import SimtakBar from './lib/SimtakBar.vue';
 import './lib/simtak.css';
@@ -36,7 +36,7 @@ export default class SimtakPlugin implements PluginInstance {
             route: ROUTE,
             tooltip: 'SimTAK',
             description: 'Play training scenarios on the map',
-            icon: markRaw(IconFlag),
+            icon: markRaw(IconSimtak),
         });
         // The bar is only there during an exercise: CloudTAK draws an empty box otherwise.
         this.stopBar = watch(() => Boolean(state.exercise) && state.exercise?.status !== 'failed', (show) => {

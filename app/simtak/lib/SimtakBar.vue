@@ -54,6 +54,13 @@
                     </button>
                     <button
                         type='button'
+                        :aria-pressed='view === "heights"'
+                        @click='view = "heights"'
+                    >
+                        Heights
+                    </button>
+                    <button
+                        type='button'
                         :aria-pressed='view === "list"'
                         @click='view = "list"'
                     >
@@ -95,7 +102,7 @@ import SimtakTimeline from './SimtakTimeline.vue';
 import { clock, pause, resume, state, stop } from './store.ts';
 import { wide } from './wide.ts';
 
-const view = ref<'lanes' | 'list'>('lanes');
+const view = ref<'lanes' | 'heights' | 'list'>('lanes');
 const ex = computed(() => state.exercise);
 /** The newest message, for ten seconds */
 const latest = computed(() => {

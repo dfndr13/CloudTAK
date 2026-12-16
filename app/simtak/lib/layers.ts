@@ -7,7 +7,7 @@ import type { Exercise, PreviewItem } from './store.ts';
 
 const AREAS = 'simtak-areas', POINTS = 'simtak-points', TAG = 'simtak-tag';
 const M = 111320, RAD = Math.PI / 180;
-const COLORS: Record<string, string> = { unit: '#35a6ff', fire: '#ff7a38', flood: '#2b83ff', zone: '#b86bff', incident: '#ffd23f' };
+export const COLORS: Record<string, string> = { unit: '#35a6ff', fire: '#ff7a38', flood: '#2b83ff', zone: '#b86bff', incident: '#ffd23f' };
 
 const LAYERS: LayerSpecification[] = [
     {
@@ -20,7 +20,7 @@ const LAYERS: LayerSpecification[] = [
     },
     {
         id: 'simtak-dot', type: 'circle', source: POINTS,
-        paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5 },
+        paint: { 'circle-radius': ['case', ['boolean', ['get', 'close'], false], 20, ['boolean', ['get', 'moving'], false], 12, 7], 'circle-opacity': ['case', ['boolean', ['get', 'close'], false], 0.55, 1], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', ['boolean', ['get', 'moving'], false], 3, 1.5] },
     },
     {
         id: 'simtak-icon', type: 'symbol', source: POINTS, filter: ['has', 'icon'],
@@ -29,7 +29,7 @@ const LAYERS: LayerSpecification[] = [
     {
         id: 'simtak-label', type: 'symbol', source: POINTS, minzoom: 9,
         layout: {
-            'text-field': ['get', 'label'], 'text-size': 12, 'text-offset': [1.9, 0], 'text-anchor': 'left', 'text-max-width': 14,
+            'text-field': ['get', 'label'], 'symbol-sort-key': ['coalesce', ['get', 'order'], 1], 'text-size': 12, 'text-offset': [1.9, 0], 'text-anchor': 'left', 'text-max-width': 14,
             'icon-image': TAG, 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 5, 2, 5],
         },
         paint: { 'text-color': '#ffffff' },
@@ -39,11 +39,18 @@ const LAYERS: LayerSpecification[] = [
 type Place = { lat: number; lon: number };
 type Feature = GeoJSON.Feature<GeoJSON.Geometry>;
 
+/** A place on the map as metres from the middle of the scenario before it was turned */
+export function toScenario(p: Place, place: Place, turn: number): { east: number; north: number } {
+    const cos = Math.cos(turn * RAD), sin = Math.sin(turn * RAD);
+    const n = (p.lat - place.lat) * M, e = (((p.lon - place.lon + 540) % 360) - 180) * M * Math.cos(place.lat * RAD);
+    return { east: e * cos - n * sin, north: n * cos + e * sin };
+}
+
 const feature = (geometry: GeoJSON.Geometry, properties: Record<string, unknown>): Feature => ({ type: 'Feature', properties, geometry });
 const point = (lat: number, lon: number): GeoJSON.Point => ({ type: 'Point', coordinates: [lon, lat] });
 
 /** The same move and turn the server does when it plays the scenario */
-function at(item: PreviewItem, place: Place, turn: number): Place {
+export function onMap(item: PreviewItem, place: Place, turn: number): Place {
     const cos = Math.cos(turn * RAD), sin = Math.sin(turn * RAD);
     return {
         lat: place.lat + (item.north * cos - item.east * sin) / M,
@@ -58,7 +65,7 @@ export class SimtakLayers {
         this.map = map;
     }
 
-    exercise(ex: Exercise): void {
+    exercise(ex: Exercise, close: Set<string>): void {
         const areas = [
             ...ex.hazards.filter((h) => h.ring.length > 2).map((h) => feature(
                 { type: 'Polygon', coordinates: [[...h.ring, h.ring[0]].map(([lat, lon]) => [lon, lat])] }, { kind: h.kind, color: h.color })),
@@ -66,21 +73,22 @@ export class SimtakLayers {
                 { type: 'LineString', coordinates: [l.from, l.to].map(([lat, lon]) => [lon, lat]) }, { kind: 'line', color: l.color })),
         ];
         const points = [
-            ...ex.hazards.map((h) => feature(point(h.lat, h.lon), { label: h.label, color: h.color })),
+            ...ex.hazards.map((h) => feature(point(h.lat, h.lon), { label: h.label, color: h.color, order: 2 })),
             ...ex.units.map((u) => feature(point(u.lat, u.lon), {
-                label: u.callsign, color: u.color,
+                label: u.air && u.alt > 0 ? `${u.callsign} · ${u.alt.toLocaleString()} ft` : u.callsign,
+                color: close.has(u.uid) ? '#ff3b3b' : u.color, close: close.has(u.uid), order: close.has(u.uid) ? 0 : 1,
                 icon: u.glyph ? this.badge(u.glyph, u.color) : `2525D:${u.sidc}`,
             })),
         ];
         this.set(areas, points);
     }
 
-    preview(items: PreviewItem[], place: Place, turn: number): void {
+    preview(items: PreviewItem[], place: Place, turn: number, moving: number | null): void {
         const areas: Feature[] = [];
         const points: Feature[] = [feature(point(place.lat, place.lon), { label: 'Middle', color: '#ffffff' })];
         for (const item of items) {
-            const p = at(item, place, turn), color = COLORS[item.kind] ?? COLORS.unit;
-            points.push(feature(point(p.lat, p.lon), { label: item.label, color }));
+            const p = onMap(item, place, turn), color = COLORS[item.kind] ?? COLORS.unit;
+            points.push(feature(point(p.lat, p.lon), { label: item.label, color, item: item.item, moving: item.item === moving }));
             if (item.radius > 0) {
                 const ring = Array.from({ length: 37 }, (_, i) => {
                     const a = (i % 36) * 10 * RAD;
@@ -99,7 +107,7 @@ export class SimtakLayers {
         };
         const spots: Place[] = ex
             ? [...ex.units, ...ex.hazards.flatMap((h) => h.ring.length ? h.ring.map(([lat, lon]) => ({ lat, lon })) : [h])]
-            : place ? [place, ...items.flatMap((i) => around(at(i, place, turn), i.radius))] : [];
+            : place ? [place, ...items.flatMap((i) => around(onMap(i, place, turn), i.radius))] : [];
         if (!spots.length) return;
         const lats = spots.map((s) => s.lat), lons = spots.map((s) => s.lon);
         // Leave room for CloudTAK's bars and this panel: below on a phone, on the right otherwise
@@ -108,6 +116,20 @@ export class SimtakLayers {
             ? { top: 90, bottom: Math.round(high * 0.58), left: 70, right: 100 }
             : { top: 90, bottom: ex && wide >= 1200 ? Math.min(320, Math.round(high * 0.35)) : 80, left: 80, right: Math.min(440, Math.round(wide * 0.4)) };
         this.map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: 16 });
+    }
+
+    /** The item of the preview at this point of the screen, if any: the nearest dot, or else the name tag on top */
+    itemAt(x: number, y: number, slack: number): number | undefined {
+        const hits = (id: string) => this.map.getLayer(id)
+            ? this.map.queryRenderedFeatures([[x - slack, y - slack], [x + slack, y + slack]], { layers: [id] }).filter((f) => typeof f.properties.item === 'number')
+            : [];
+        const far = (f: { geometry: GeoJSON.Geometry }) => {
+            if (f.geometry.type !== 'Point') return Infinity;
+            const p = this.map.project(f.geometry.coordinates as [number, number]);
+            return Math.hypot(p.x - x, p.y - y);
+        };
+        const found = hits('simtak-dot').sort((a, b) => far(a) - far(b))[0] ?? hits('simtak-label')[0];
+        return found?.properties.item as number | undefined;
     }
 
     clear(): void {

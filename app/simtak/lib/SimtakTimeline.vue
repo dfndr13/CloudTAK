@@ -89,12 +89,20 @@
                         :style='{ left: at(t) }'
                         :title='`${clock(t)} New order`'
                     />
+                    <div
+                        v-for='c in conflicts(lane.label)'
+                        :key='`x${c.from}${c.a}${c.b}`'
+                        class='st-close'
+                        :style='{ left: at(c.from), width: at(c.to - c.from) }'
+                        :title='`${clock(c.from)} Too close: ${c.names.join(" and ")}, ${feet(c.closest)} apart at the closest`'
+                    />
                 </div>
             </div>
             <div class='st-playhead'>
                 <i :style='{ left: at(elapsed) }' />
             </div>
         </div>
+        <SimtakHeights v-else-if='view === "heights"' />
         <ul
             v-else
             ref='events'
@@ -114,9 +122,10 @@
 
 <script setup lang='ts'>
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
-import { clock, state } from './store.ts';
+import SimtakHeights from './SimtakHeights.vue';
+import { clock, feet, state } from './store.ts';
 
-defineProps<{ view: 'lanes' | 'list' }>();
+defineProps<{ view: 'lanes' | 'heights' | 'list' }>();
 
 const duration = computed(() => Math.max(1, state.exercise?.duration ?? 1));
 const elapsed = computed(() => state.exercise?.elapsed ?? 0);
@@ -136,11 +145,13 @@ const flags = computed(() => {
     return found.map((e, i) => ({ ...e, room: (found[i + 1]?.t ?? duration.value) - e.t }));
 });
 const colors = computed(() => new Map((state.exercise?.units ?? []).map((u) => [u.callsign, u.color])));
+const conflicts = (name: string) => (state.exercise?.conflicts ?? []).filter((c) => c.names.includes(name));
 const list = computed(() => {
     if (!state.timeline) return [];
     return [
         ...state.timeline.lanes.map((l) => ({ t: l.from, who: l.label, what: 'appears' })),
         ...state.timeline.events.map((e) => ({ t: e.t, who: e.label, what: 'on the map' })),
+        ...(state.exercise?.conflicts ?? []).map((c) => ({ t: c.from, who: 'Too close:', what: `${c.names.join(' and ')}, ${feet(c.closest)} apart at the closest` })),
         ...state.timeline.messages.map((m) => ({ t: m.t, who: `${m.from}:`, what: m.text })),
     ].sort((a, b) => a.t - b.t);
 });
