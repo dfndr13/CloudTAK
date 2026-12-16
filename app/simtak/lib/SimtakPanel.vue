@@ -337,7 +337,7 @@
                         {{ chosenItem ? `Click the map where ${chosenItem.label} should be.` : 'Drag anything on the map to where it makes sense, or pick it here and then click the map.' }}
                     </div>
                     <p class='st-muted'>
-                        What is in a flood or fire moves along with it, and units go to the new place. Edit changes a unit's name, type or height.
+                        What is in a flood or fire moves along with it, and units go to the new place. Edit changes the name of anything, and the type or height of a unit.
                     </p>
                     <button
                         type='button'
@@ -394,7 +394,7 @@
                                     class='st-dot'
                                     :style='{ background: COLORS[i.kind] }'
                                 />
-                                <span class='st-name'>{{ i.label || i.kind }}<small v-if='state.edits[i.item]'>{{ changeText(i.item) }}</small><small v-if='state.staged[i.item]'>{{ spotText(i.item) }}</small></span>
+                                <span class='st-name'>{{ i.label || i.kind }}<small v-if='state.edits[i.item]'>{{ changeText(i.item) }}</small><small v-if='state.staged[i.item]'>{{ spotText(i.item) }}</small><small v-if='carries(i)'>moves {{ carries(i) }} more with it</small></span>
                                 <span
                                     v-if='state.moves[i.item] && !state.staged[i.item]'
                                     class='st-muted'
@@ -410,11 +410,10 @@
                                 Other
                             </button>
                             <button
-                                v-if='i.kind === "unit"'
                                 type='button'
                                 class='st-other'
                                 :aria-expanded='editing === i.item'
-                                :title='`Change the name, type or height of ${i.label}`'
+                                :title='i.kind === "unit" ? `Change the name, type or height of ${i.label}` : `Change the name of ${i.label}`'
                                 @click='editing = editing === i.item ? null : i.item'
                             >
                                 Edit
@@ -478,7 +477,7 @@ import { useRouter } from 'vue-router';
 import { IconAlertTriangle, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
 import SimtakEdit from './SimtakEdit.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
-import { choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setTurn, startPlacing, state, stop, tooClose, zoomTo } from './store.ts';
+import { choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setTurn, startPlacing, state, stop, together, tooClose, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
 import { COLORS } from './layers.ts';
 import { wide } from './wide.ts';
@@ -517,10 +516,13 @@ function limit(): void {
 }
 // What happened first, then the units
 const editing = ref<number | null>(null);
+/** How many other things a flood or fire takes along when it is moved */
+const carries = (i: { item: number; kind: string }) => ['flood', 'fire'].includes(i.kind) ? together(i.item).length - 1 : 0;
 /** What a unit was and is now */
 function changeText(item: number): string {
     const was = state.units.find((u) => u.item === item), now = state.edits[item];
-    if (!was || !now) return '';
+    if (!now) return '';
+    if (!was) return `was ${state.preview.find((i) => i.item === item)?.label ?? ''}`;
     const type = state.types.find((t) => t.id === now.type)?.label ?? now.type;
     return [now.callsign !== was.callsign ? `was ${was.callsign}` : '', now.type !== was.type ? `now ${type}` : '', now.heights.some((h, i) => h !== was.heights[i][1]) ? 'other heights' : ''].filter(Boolean).join(', ');
 }

@@ -65,7 +65,7 @@ const EditsJson = Type.Array(Type.Object({
     callsign: Type.String({ minLength: 1, maxLength: 100 }),
     type: Type.String({ maxLength: 50 }),
     heights: Type.Array(Type.Number({ minimum: 0, maximum: 60000 }), { maxItems: 100 }),
-}), { maxItems: 200, default: [], description: 'Units with another name, type or heights in feet (at the start, then one for each order to climb or descend)' });
+}), { maxItems: 200, default: [], description: 'Units with another name, type or heights in feet (at the start, then one for each order to climb or descend), and other things on the map with another name (type empty, no heights)' });
 
 const ExerciseJson = Type.Object({
     exercise: Type.Union([Type.Null(), Type.Object({

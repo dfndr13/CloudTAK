@@ -247,7 +247,7 @@ export function placedItems(): PreviewItem[] {
 }
 
 /** What goes along when this is moved: whatever is in the same spot, and what is in a fire or flood */
-function together(item: number): number[] {
+export function together(item: number): number[] {
     const all = placedItems();
     const within = (a: PreviewItem, b: PreviewItem, metres: number) => Math.hypot(a.east - b.east, a.north - b.north) <= metres;
     const set = new Set(all.filter((i) => i.item === item));
@@ -419,6 +419,18 @@ export async function findSpots(): Promise<void> {
     } finally {
         state.finding = false;
     }
+}
+
+/** Give something on the map that is not a unit another name */
+export function rename(item: number, name: string): string {
+    const was = state.preview.find((i) => i.item === item);
+    if (!was) return '';
+    const callsign = name.trim().replace(/\s+/g, ' ');
+    if (!callsign) return 'It needs a name.';
+    const rest = Object.fromEntries(Object.entries(state.edits).filter(([k]) => Number(k) !== item));
+    state.edits = callsign === was.label ? rest : { ...rest, [item]: { item, callsign, type: '', heights: [] } };
+    draw();
+    return '';
 }
 
 /** Change a unit; what is wrong with it, or nothing if it is fine */

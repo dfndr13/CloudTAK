@@ -1,6 +1,6 @@
 <template>
     <form
-        v-if='plan'
+        v-if='plan || marker'
         ref='box'
         class='st-edit'
         novalidate
@@ -10,10 +10,10 @@
         <label><span>Name</span><input
             v-model='form.callsign'
             type='text'
-            maxlength='30'
+            :maxlength='plan ? 30 : 60'
             autocomplete='off'
         ></label>
-        <label><span>Type</span><select v-model='form.type'>
+        <label v-if='plan'><span>Type</span><select v-model='form.type'>
             <option
                 v-for='t in types'
                 :key='t.id'
@@ -21,7 +21,13 @@
                 v-text='t.label'
             />
         </select></label>
-        <template v-if='air'>
+        <p
+            v-else
+            class='st-muted'
+        >
+            The name on the map and in the timeline. Messages stay as written.
+        </p>
+        <template v-if='plan && air'>
             <label
                 v-for='(h, i) in plan.heights'
                 :key='i'
@@ -63,12 +69,13 @@
 
 <script setup lang='ts'>
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
-import { clock, editUnit, state } from './store.ts';
+import { clock, editUnit, rename, state } from './store.ts';
 
 const props = defineProps<{ item: number }>();
 const emit = defineEmits<{ done: [] }>();
 
 const plan = state.units.find((u) => u.item === props.item);
+const marker = plan ? undefined : state.preview.find((i) => i.item === props.item);
 const now = state.edits[props.item];
 const wrong = ref('');
 const box = useTemplateRef<HTMLElement>('box');
@@ -76,7 +83,7 @@ const box = useTemplateRef<HTMLElement>('box');
 onMounted(() => { box.value?.scrollIntoView({ block: 'nearest' }); });
 // An emptied number field gives '', which is refused when saving
 const form = reactive({
-    callsign: now?.callsign ?? plan?.callsign ?? '',
+    callsign: now?.callsign ?? plan?.callsign ?? marker?.label ?? '',
     type: now?.type ?? plan?.type ?? '',
     heights: [...(now?.heights ?? plan?.heights.map((h) => h[1]) ?? [])],
 });
@@ -85,10 +92,11 @@ const air = state.types.find((t) => t.id === plan?.type)?.air ?? false;
 const types = computed(() => state.types.filter((t) => t.air === air));
 
 function save(): void {
-    wrong.value = editUnit({ item: props.item, callsign: form.callsign, type: form.type, heights: [...form.heights] });
+    wrong.value = marker ? rename(props.item, form.callsign) : editUnit({ item: props.item, callsign: form.callsign, type: form.type, heights: [...form.heights] });
     if (!wrong.value) emit('done');
 }
 function original(): void {
+    if (marker) form.callsign = marker.label;
     if (!plan) return;
     form.callsign = plan.callsign;
     form.type = plan.type;

@@ -14,11 +14,12 @@ export type Timeline = {
 };
 /** A unit that can be changed. `heights` are its [time, feet]: at the start, then every order to climb or descend */
 export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][] };
-/** Changes to the unit at this place in the list. `heights` in feet, one for each in its UnitPlan */
+/** Changes to the unit at this place in the list. `heights` in feet, one for each in its UnitPlan. Anything else on the map only gets another name: the rest is ignored */
 export type Edit = { item: number; callsign: string; type: string; heights: number[] };
 
 export const MAX_HEIGHT = 60_000;
 export const MAX_NAME = 30;
+export const MAX_LABEL = 60;
 const SPEEDS = ['inboundSpeed', 'patternSpeed', 'driveSpeed', 'dispSpeed'];
 const AREAS = ['fire', 'flood', 'zone', 'fault'];
 
@@ -54,7 +55,14 @@ export function applyEdits(actions: Action[], edits: Edit[], types: Types): Acti
     const out = actions.map((a) => ({ ...a }));
     const plans = unitPlans(actions);
     const names = new Map<string, string>();
+    const labels = new Map<number, string>();
     for (const e of edits) {
+        if (AREAS.includes(actions[e.item]?.action)) {
+            const label = e.callsign.trim().replace(/\s+/g, ' ');
+            if (!label || label.length > MAX_LABEL) throw new EditError(`A name on the map needs 1 to ${String(MAX_LABEL)} characters.`);
+            labels.set(e.item, label);
+            continue;
+        }
         const plan = plans.find((p) => p.item === e.item);
         if (!plan) throw new EditError('That unit is not in this scenario.');
         const name = e.callsign.trim().replace(/\s+/g, ' ');
@@ -90,6 +98,7 @@ export function applyEdits(actions: Action[], edits: Edit[], types: Types): Acti
             if (a.text) a.text = rename(a.text);
         }
     }
+    for (const [item, label] of labels) out[item].label = label;
     return out;
 }
 
