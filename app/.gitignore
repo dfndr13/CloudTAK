@@ -6,3 +6,4 @@ plugins/*
 !plugins/cam-depot/
 .capgo-credentials.json
 android/app/google-services.json
+!plugins/area-report/

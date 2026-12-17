@@ -2538,5 +2538,20 @@
         "body": true,
         "query": false,
         "res": true
+    },
+    "GET /area-report/search": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /area-report/area/:id": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /area-report": {
+        "body": true,
+        "query": false,
+        "res": true
     }
 }
