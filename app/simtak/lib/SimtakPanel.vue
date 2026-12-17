@@ -62,7 +62,10 @@
                     >
                         <IconPlayerPauseFilled :size='18' />
                     </button>
-                    <span class='st-clock'>{{ STATUS[ex.status] ?? ex.status }} {{ clock(ex.elapsed) }}</span>
+                    <span
+                        class='st-clock'
+                        role='status'
+                    >{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : `${STATUS[ex.status] ?? ex.status} ${clock(ex.elapsed)}` }}</span>
                     <button
                         type='button'
                         class='st-second'

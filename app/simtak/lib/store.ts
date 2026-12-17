@@ -48,6 +48,8 @@ export type Line = { id: string; label: string; color: string; from: number[]; t
 export type Exercise = {
     id: string; scenario: string; title: string; status: string; error: string;
     lat: number; lon: number; turn: number; elapsed: number; duration: number; messages: number;
+    /** Where a jump is going while it runs */
+    jumping: number | null;
     units: Unit[]; hazards: Hazard[]; lines: Line[]; limits: Limits; conflicts: Conflict[]; speed: number;
     alerts: Array<{ unit: string; name: string; kind: string; from: number; to: number; now: boolean }>;
     comms: Array<{ from: string; text: string; kind: string; t: number }>;
@@ -63,6 +65,8 @@ const POLL_MS = 1000;
 
 export const state = reactive({
     version: '',
+    /** Where the jump asked for here is going, until it is there */
+    jumpTo: null as number | null,
     scenarios: [] as Scenario[],
     picked: '',
     /** The picked one, if someone made it themselves */
@@ -689,6 +693,16 @@ export async function play(): Promise<void> {
     if (!state.exercise && state.step === 4) startAdjusting();      // it did not start
 }
 export const setSpeed = (speed: number) => act('speed', 'POST', { speed });
+/** Go to a time. Back in time it starts over */
+export async function jump(to: number): Promise<void> {
+    if (state.busy || !state.exercise) return;
+    state.jumpTo = Math.round(Math.max(0, Math.min(to, state.exercise.duration - 1000)));
+    try {
+        await act('jump', 'POST', { to: state.jumpTo });
+    } finally {
+        state.jumpTo = null;
+    }
+}
 /** A unit presses its emergency button, or without a kind lets it go */
 export const alert = (unit: string, kind: string | null) => act('alert', 'POST', { unit, kind });
 /** An order to a unit while it plays. What it does, or why it cannot */

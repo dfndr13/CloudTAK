@@ -11,6 +11,7 @@
  * - POST   /simtak/own/check            Look at a scenario someone made themselves
  * - POST   /simtak/own/copy             Make one out of any scenario
  * - POST   /simtak/speed                Play my exercise faster
+ * - POST   /simtak/jump                 Go to a time in my exercise
  * - POST   /simtak/alert                A unit presses its emergency button
  * - GET    /simtak/timeline              What happens when in my exercise
  * - POST   /simtak/limits                What counts as too close
@@ -104,6 +105,12 @@ const DetailJson = Type.Object({
 
 const Lat = Type.Number({ minimum: -80, maximum: 80 }), Lon = Type.Number({ minimum: -180, maximum: 180 });
 const Time = Type.Integer({ minimum: 0, maximum: 4 * 60 * 60 * 1000 });
+/**
+ * A number or null in an answer. Not a Union: CloudTAK's checker converts values, and with
+ * null listed first it turns 0 into null (heading 000, landing at 0 ft). With both in one
+ * list nothing is converted.
+ */
+const NumberOrNull = (description: string) => Type.Unsafe<number | null>({ type: ['number', 'null'], description });
 const Metres = Type.Number({ minimum: 0, maximum: 100_000 });
 const Point = Type.Array(Type.Number(), { minItems: 2, maxItems: 2 });
 const Side = Type.Union([Type.Literal('friend'), Type.Literal('neutral'), Type.Literal('unknown'), Type.Literal('hostile')]);
@@ -201,6 +208,7 @@ const ExerciseStateJson = Type.Object({
             closest: Type.Integer(),
         })),
         elapsed: Type.Integer(),
+        jumping: NumberOrNull('Where a jump is going while it runs'),
         duration: Type.Integer(),
         messages: Type.Integer(),
         units: Type.Array(Type.Object({
@@ -216,11 +224,11 @@ const ExerciseStateJson = Type.Object({
             lon: Type.Number(),
             air: Type.Boolean(),
             alt: Type.Number(),
-            altTarget: Type.Union([Type.Null(), Type.Number()]),
+            altTarget: NumberOrNull('The height it climbs or descends to, in feet'),
             moving: Type.Boolean(),
             alert: Type.String(),
             link: Type.Union([Type.Null(), Type.Object({ behavior: Type.String(), phase: Type.String(), drone: Type.Boolean() })]),
-            heading: Type.Union([Type.Null(), Type.Number()]),
+            heading: NumberOrNull('The heading it was told to fly, in degrees'),
             course: Type.Number(),
             speed: Type.Number(),
         })),
@@ -443,6 +451,21 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         try {
             const user = await Auth.as_user(config, req);
             res.json({ exercise: exercises.setSpeed(user.email, req.body.speed) });
+        } catch (err) {
+            Err.respond(forPerson(err), res);
+        }
+    });
+
+    await schema.post('/simtak/jump', {
+        name: 'SimTAK Jump',
+        group: 'SimTAK',
+        description: 'Go to a time in the exercise this person has running. Back in time it starts over, so changes made while it played are gone',
+        body: Type.Object({ to: Type.Integer({ minimum: 0, maximum: 4 * 60 * 60 * 1000, description: 'Milliseconds from the start' }) }),
+        res: ExerciseJson,
+    }, async (req, res) => {
+        try {
+            const user = await Auth.as_user(config, req);
+            res.json({ exercise: await exercises.jump(user.email, req.body.to) });
         } catch (err) {
             Err.respond(forPerson(err), res);
         }

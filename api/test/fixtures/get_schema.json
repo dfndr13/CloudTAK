@@ -2533,5 +2533,10 @@
         "body": true,
         "query": false,
         "res": true
+    },
+    "POST /simtak/jump": {
+        "body": true,
+        "query": false,
+        "res": true
     }
 }

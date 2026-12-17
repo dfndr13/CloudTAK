@@ -193,6 +193,12 @@
 .simtak .st-events li { display: flex; gap: 6px; padding: 5px 12px; border-bottom: 1px solid #222c35; }
 .simtak .st-events li.past { opacity: .55; }
 .simtak .st-events time { flex: 0 0 52px; }
+.simtak .st-events .st-jump { flex: 0 0 64px; min-height: 30px; padding: 0 4px; border: 1px solid var(--st-line); border-radius: 6px; background: transparent; color: var(--st-text); font-variant-numeric: tabular-nums; font-weight: 600; }
+.simtak .st-events .st-jump:hover { border-color: var(--st-accent); }
+.simtak .st-events li.st-jump-hint { font-size: .8rem; border-bottom: none; }
+.simtak .st-ruler .st-track { cursor: pointer; }
+.simtak .st-ruler .st-track:hover { background: rgba(255, 255, 255, .06); }
+.simtak .st-playhead i.st-going { background: transparent; border-left: 2px dashed #ffc46b; transition: none; }
 
 /* The bar at the bottom of the map. CloudTAK's own box has 8px of padding around it. */
 .simtak.simtak-bar { position: relative; display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }

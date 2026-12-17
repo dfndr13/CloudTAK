@@ -43,7 +43,7 @@ export type Limits = { distance: number; height: number };
 export type Conflict = { a: string; b: string; names: string[]; from: number; to: number; now: boolean; distance: number; height: number; closest: number };
 export type Comm = { from: string; text: string; kind: string; t: number };
 
-type Report = { status: 'playing' | 'paused' | 'finished'; elapsed: number; messages: number; units: Unit[]; hazards: Hazard[]; lines: Line[]; comms: Comm[]; alerts: Alert[]; conflicts: Conflict[] };
+type Report = { status: 'playing' | 'paused' | 'finished'; elapsed: number; jumping: number | null; messages: number; units: Unit[]; hazards: Hazard[]; lines: Line[]; comms: Comm[]; alerts: Alert[]; conflicts: Conflict[] };
 
 export type ExerciseState = Omit<Report, 'status'> & {
     id: string; scenario: string; title: string; duration: number;
@@ -56,7 +56,8 @@ export type ExerciseState = Omit<Report, 'status'> & {
     error: string;
 };
 
-type Exercise = { state: ExerciseState; timeline: Timeline; worker: ChildProcess; started: number; heard: number; asked: number; waiting: Map<string, (a: Answer) => void> };
+type StartOpts = Chosen & { lat: number; lon: number; turn: number; moves?: Move[]; limits?: Limits; edits?: Edit[] };
+type Exercise = { state: ExerciseState; timeline: Timeline; worker: ChildProcess; started: number; heard: number; asked: number; waiting: Map<string, (a: Answer) => void>; opts: StartOpts; jump: number | null };
 
 export const LIMITS = {
     /** Exercises running at once on this server (one per person) */
@@ -68,6 +69,8 @@ export const LIMITS = {
     /** Nobody has CloudTAK open on it any more */
     unwatchedMs: 10 * 60 * 1000,
     longestMs: 4 * 60 * 60 * 1000,
+    /** A jump waits for road routes, about one a second */
+    jumpMs: 120 * 1000,
 };
 
 /** A message for the person, not a server fault */
@@ -116,11 +119,17 @@ export class Exercises {
         return this.#running.get(owner)?.timeline ?? null;
     }
 
-    start(owner: string, opts: Chosen & { lat: number; lon: number; turn: number; moves?: Move[]; limits?: Limits; edits?: Edit[] }): ExerciseState {
-        const { scenario, actions } = edited(opts, opts.edits ?? []);
+    start(owner: string, opts: StartOpts): ExerciseState {
+        const built = edited(opts, opts.edits ?? []);
         const mine = this.#running.get(owner);
         if (mine && mine.state.status !== 'failed') throw new ExerciseError('You already have an exercise running. Stop it first.');
         if (this.#active().length >= LIMITS.exercises) throw new ExerciseError(`This server already runs ${LIMITS.exercises} exercises. Try again when one has stopped.`);
+        return this.#launch(owner, opts, undefined, built).state;
+    }
+
+    /** A new process for this exercise; given the one before, it keeps its id, speed and spacing */
+    #launch(owner: string, opts: StartOpts, before?: Exercise, built = edited(opts, opts.edits ?? [])): Exercise {
+        const { scenario, actions } = built;
 
         const worker = spawn(process.execPath, [`--max-old-space-size=${LIMITS.memoryMb}`, '--input-type=module', '-'], {
             stdio: ['pipe', 'ignore', 'pipe', 'ipc'],
@@ -129,11 +138,11 @@ export class Exercises {
         });
         const now = Date.now();
         const exercise: Exercise = {
-            worker, timeline: timelineOf(actions, TYPES, CLIMB), started: now, heard: now, asked: now, waiting: new Map(),
+            worker, timeline: timelineOf(actions, TYPES, CLIMB), started: before?.started ?? now, heard: now, asked: now, waiting: new Map(), opts, jump: null,
             state: {
-                id: randomUUID(), scenario: scenario.id, title: scenario.title, duration: scenario.duration,
-                lat: opts.lat, lon: opts.lon, turn: opts.turn, limits: opts.limits ?? { distance: 500, height: 100 }, speed: 1, status: 'starting', error: '',
-                elapsed: 0, messages: 0, units: [], hazards: [], lines: [], comms: [], alerts: [], conflicts: [],
+                id: before?.state.id ?? randomUUID(), scenario: scenario.id, title: scenario.title, duration: scenario.duration,
+                lat: opts.lat, lon: opts.lon, turn: opts.turn, limits: before?.state.limits ?? opts.limits ?? { distance: 500, height: 100 }, speed: before?.state.speed ?? 1, status: 'starting', error: '',
+                elapsed: 0, jumping: null, messages: 0, units: [], hazards: [], lines: [], comms: [], alerts: [], conflicts: [],
             },
         };
         // Every error is listened for: one nobody listens for would stop CloudTAK.
@@ -149,21 +158,52 @@ export class Exercises {
         });
         worker.on('message', ({ answer, ...report }: Report & { answer?: Answer }) => {
             exercise.heard = Date.now();
-            if (exercise.state.status !== 'failed') Object.assign(exercise.state, report);
+            if (exercise.state.status !== 'failed') Object.assign(exercise.state, report, exercise.jump === null ? {} : { jumping: exercise.jump });
             if (answer) {
                 exercise.waiting.get(answer.id)?.(answer);
                 exercise.waiting.delete(answer.id);
             }
         });
+        // The one before is let go first, so its end is not taken for a failure
         this.#running.set(owner, exercise);
+        if (before) before.worker.kill('SIGKILL');
         worker.stdin?.end(this.#source);
         this.#tell(exercise, { actions, origin: scenario.origin, place: [opts.lat, opts.lon], turn: opts.turn, moves: opts.moves ?? [], limits: exercise.state.limits });
+        if (exercise.state.speed !== 1) this.#tell(exercise, { speed: exercise.state.speed });
+        return exercise;
+    }
+
+    /**
+     * Go to a time in the exercise. Ahead, it plays the part in between at once. Back, it starts
+     * over and jumps from the start: what was changed by hand while it played is gone.
+     */
+    async jump(owner: string, to: number): Promise<ExerciseState> {
+        let found = this.#running.get(owner);
+        if (!found || found.state.status === 'failed') throw new ExerciseError('You have no exercise running.');
+        if (found.state.status === 'starting' || found.jump !== null) throw new ExerciseError('Wait a moment: it is still getting there.');
+        to = Math.round(Math.max(0, Math.min(to, found.state.duration - 1000)));
+        const pause = found.state.status === 'paused';
+        if (to < found.state.elapsed || found.state.status === 'finished') found = this.#launch(owner, found.opts, found);
+        if (to <= found.state.elapsed && found.state.status !== 'starting') return found.state;
+        const exercise = found, id = randomUUID();
+        exercise.jump = exercise.state.jumping = to;
+        const answer = await new Promise<Answer | null>((resolve) => {
+            const timer = setTimeout(() => { exercise.waiting.delete(id); resolve(null); }, LIMITS.jumpMs);
+            exercise.waiting.set(id, (a) => { clearTimeout(timer); resolve(a); });
+            this.#tell(exercise, { jump: { id, to, pause } });
+        });
+        exercise.jump = exercise.state.jumping = null;
+        if (this.#running.get(owner) !== exercise) throw new ExerciseError('The exercise was stopped.');
+        if (!answer) {
+            this.#fail(exercise, 'the jump took too long');
+            throw new ExerciseError('The jump took too long, so the exercise was stopped. Start it again.');
+        }
+        if (answer.error) throw new ExerciseError(answer.error);
         return exercise.state;
     }
 
     command(owner: string, cmd: 'pause' | 'resume'): ExerciseState {
-        const found = this.#running.get(owner);
-        if (!found) throw new ExerciseError('You have no exercise running.');
+        const found = this.#ready(owner);
         const wanted = cmd === 'pause' ? 'playing' : 'paused';
         if (found.state.status === wanted) {
             this.#tell(found, cmd);
@@ -181,8 +221,7 @@ export class Exercises {
     }
 
     setSpeed(owner: string, speed: number): ExerciseState {
-        const found = this.#running.get(owner);
-        if (!found) throw new ExerciseError('You have no exercise running.');
+        const found = this.#ready(owner);
         found.state.speed = speed;
         this.#tell(found, { speed });
         return found.state;
@@ -190,8 +229,7 @@ export class Exercises {
 
     /** A unit presses its emergency button, or without a kind lets it go */
     alert(owner: string, unit: string, kind: AlertKind | null): ExerciseState {
-        const found = this.#running.get(owner);
-        if (!found) throw new ExerciseError('You have no exercise running.');
+        const found = this.#ready(owner);
         const who = found.state.units.find((u) => u.uid === unit);
         if (!who) throw new ExerciseError('That unit is not on the map any more.');
         this.#tell(found, { alert: { unit, kind } });
@@ -201,8 +239,7 @@ export class Exercises {
 
     /** An order to a unit while it plays. Says what the unit does, or why it cannot */
     async order(owner: string, unit: string, order: Order): Promise<{ note: string; state: ExerciseState }> {
-        const found = this.#running.get(owner);
-        if (!found) throw new ExerciseError('You have no exercise running.');
+        const found = this.#ready(owner);
         if (found.state.status !== 'playing' && found.state.status !== 'paused') throw new ExerciseError('The exercise is not playing.');
         const who = found.state.units.find((u) => u.uid === unit);
         if (!who) throw new ExerciseError('That unit is not on the map any more.');
@@ -226,6 +263,20 @@ export class Exercises {
         if (!found) return;
         this.#running.delete(owner);
         found.worker.kill('SIGKILL');
+        Exercises.#letGo(found);
+    }
+
+    /** Whoever waits for an answer from it gets one now */
+    static #letGo(exercise: Exercise): void {
+        for (const done of exercise.waiting.values()) done({ id: '', note: '', error: 'The exercise was stopped.' });
+        exercise.waiting.clear();
+    }
+
+    #ready(owner: string): Exercise {
+        const found = this.#running.get(owner);
+        if (!found) throw new ExerciseError('You have no exercise running.');
+        if (found.jump !== null) throw new ExerciseError('Wait until the jump is done.');
+        return found;
     }
 
     /** Stop everything, e.g. when the tests end */
@@ -248,6 +299,7 @@ export class Exercises {
             units: [], hazards: [], lines: [],
         });
         exercise.worker.kill('SIGKILL');
+        Exercises.#letGo(exercise);
     }
 
     #check(): void {

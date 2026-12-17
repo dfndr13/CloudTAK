@@ -11,8 +11,14 @@
             class='st-lanes'
         >
             <div class='st-lane st-ruler'>
-                <div class='st-lane-label' />
-                <div class='st-track'>
+                <div class='st-lane-label st-muted'>
+                    <span>Jump</span>
+                </div>
+                <div
+                    class='st-track'
+                    title='Click a time to jump there. Going back starts it over.'
+                    @click='jumpAt'
+                >
                     <div
                         v-for='t in ticks'
                         :key='t'
@@ -108,6 +114,11 @@
             </div>
             <div class='st-playhead'>
                 <i :style='{ left: at(elapsed) }' />
+                <i
+                    v-if='state.jumpTo !== null'
+                    class='st-going'
+                    :style='{ left: at(state.jumpTo) }'
+                />
             </div>
         </div>
         <SimtakHeights v-else-if='view === "heights"' />
@@ -116,12 +127,23 @@
             ref='events'
             class='st-events'
         >
+            <li class='st-muted st-jump-hint'>
+                Press a time to jump there. Going back starts it over, so orders given by hand are gone.
+            </li>
             <li
                 v-for='(e, i) in list'
                 :key='i'
                 :class='{ past: e.t <= elapsed }'
             >
-                <time>{{ clock(e.t) }}</time>
+                <button
+                    type='button'
+                    class='st-jump'
+                    :disabled='state.busy'
+                    :aria-label='`Jump to ${clock(e.t)}`'
+                    @click='jump(e.t)'
+                >
+                    {{ clock(e.t) }}
+                </button>
                 <span><b>{{ e.who }}</b> {{ e.what }}</span>
             </li>
         </ul>
@@ -131,7 +153,7 @@
 <script setup lang='ts'>
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import SimtakHeights from './SimtakHeights.vue';
-import { ALERTS, clock, feet, state } from './store.ts';
+import { ALERTS, clock, feet, jump, state } from './store.ts';
 import type { Timeline } from './store.ts';
 
 defineProps<{ view: 'lanes' | 'heights' | 'list' }>();
@@ -139,6 +161,12 @@ defineProps<{ view: 'lanes' | 'heights' | 'list' }>();
 const duration = computed(() => Math.max(1, state.exercise?.duration ?? 1));
 const elapsed = computed(() => state.exercise?.elapsed ?? 0);
 const at = (t: number) => `${String(Math.min(100, 100 * t / duration.value))}%`;
+/** Clicked on the time ruler: the nearest 5 seconds there */
+function jumpAt(e: MouseEvent): void {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const share = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+    void jump(Math.round(share * duration.value / 5000) * 5000);
+}
 
 const ticks = computed(() => {
     const gap = [15, 30, 60, 120, 300, 600].map((s) => s * 1000).find((s) => duration.value / s <= 5) ?? 1_200_000;

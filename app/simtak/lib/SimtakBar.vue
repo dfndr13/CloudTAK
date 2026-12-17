@@ -40,7 +40,7 @@
                 <IconPlayerPauseFilled :size='18' />
             </button>
             <span class='st-badge'>DRY RUN</span>
-            <span class='st-clock'>{{ clock(ex.elapsed) }} / {{ clock(ex.duration) }}</span>
+            <span class='st-clock'>{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : clock(ex.elapsed) }} / {{ clock(ex.duration) }}</span>
             <select
                 v-if='wide'
                 class='st-select'
