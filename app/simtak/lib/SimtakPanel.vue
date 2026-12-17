@@ -631,7 +631,7 @@ const router = useRouter();
 const body = useTemplateRef<HTMLElement>('body');
 const ex = computed(() => state.exercise);
 const picked = computed(() => state.scenarios.find((s) => s.id === state.picked));
-const MINE = 'Mine';
+const MINE = 'Custom';
 const groups = computed(() => [...new Set(state.scenarios.map((s) => s.group)), MINE]);
 const wanted = ref(state.own ? MINE : picked.value?.group ?? '');
 const group = computed({ get: () => wanted.value || groups.value[0], set: (g: string) => { wanted.value = g; } });

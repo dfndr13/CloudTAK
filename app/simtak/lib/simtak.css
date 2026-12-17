@@ -42,7 +42,7 @@
 .simtak .st-error { padding: 8px 10px; border-radius: 8px; border-left: 4px solid var(--st-stop); background: var(--st-raised); font-size: .9rem; }
 
 .simtak .st-segmented { display: flex; border: 1px solid var(--st-line); border-radius: 8px; overflow: hidden; }
-.simtak .st-segmented button { flex: 1; min-height: 34px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: var(--st-text); font-size: .86rem; font-weight: 500; }
+.simtak .st-segmented button { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 6px; white-space: normal; line-height: 1.2; border: 0; border-radius: 0; background: transparent; color: var(--st-text); font-size: .86rem; font-weight: 500; }
 .simtak .st-segmented button[aria-pressed="true"] { background: var(--st-accent); color: #fff; }
 
 /* The panel */
