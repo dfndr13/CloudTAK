@@ -105,6 +105,43 @@
 .simtak .st-row .st-edit button[type='submit'] { background: var(--st-accent); color: #fff; }
 .simtak .st-row .st-other { font-size: 12px; border: 1px solid var(--st-line); }
 
+/* Making a scenario, alerts and speed */
+.simtak h3 { font-size: .8rem; font-weight: 700; color: var(--st-muted); margin: 4px 0 0; }
+.simtak .st-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-shrink: 0; }
+.simtak .st-line label, .simtak .st-edit .st-line label { display: flex; align-items: center; gap: 5px; font-size: .86rem; color: var(--st-muted); flex: 0 1 auto; }
+.simtak .st-line label > span:first-child { flex: 0 1 auto; }
+.simtak .st-line input, .simtak .st-line select, .simtak .st-edit textarea, .simtak .st-select { min-width: 0; min-height: 38px; padding: 0 8px; border: 1px solid var(--st-line); border-radius: 6px; background: var(--st-bg); color: var(--st-text); }
+.simtak .st-line input[type='number'] { flex: 0 1 84px; width: 84px; }
+.simtak .st-line .st-time, .simtak .st-edit .st-line .st-time { flex: 0 0 68px; width: 68px; }
+.simtak .st-line select { flex: 1 1 110px; }
+.simtak .st-line button, .simtak .st-row .st-line button { min-height: 36px; padding: 0 10px; flex: 0 0 auto; }
+.simtak .st-edit textarea { width: 100%; padding: 8px; resize: vertical; }
+.simtak .st-edit > select { min-height: 38px; flex: none; }
+.simtak .st-row .st-edit button.st-done { background: var(--st-accent); color: #fff; }
+.simtak .st-alert-row { padding-bottom: 6px; border-bottom: 1px solid var(--st-line); }
+.simtak .st-alert-row select { flex: 1 1 60%; }
+.simtak .st-edit .st-alert-row .st-time { flex: 0 0 78px; width: 78px; }
+.simtak-panel .st-foot button.st-wider { flex: 1.4; }
+.simtak .st-group { display: flex; flex-direction: column; gap: 6px; }
+.simtak .st-order-row { padding: 8px; border: 1px solid var(--st-line); border-radius: 8px; }
+.simtak .st-edit label.st-check { gap: 8px; color: var(--st-text); }
+.simtak .st-edit label.st-check input { flex: 0 0 18px; min-height: 18px; accent-color: var(--st-accent); }
+.simtak .st-adds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
+.simtak .st-adds button { justify-content: flex-start; min-height: 36px; padding: 0 10px; font-weight: 500; }
+.simtak .st-adds button[aria-pressed='true'] { border-color: var(--st-accent); background: #1c2c3a; }
+.simtak .st-sticky { position: sticky; top: -12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #3b321f; flex-shrink: 0; }
+.simtak .st-mine { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.simtak .st-speed { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
+.simtak .st-speed .st-segmented { flex: 1; }
+.simtak .st-list li { flex-wrap: wrap; }
+.simtak .st-list .st-other { min-height: 34px; padding: 0 10px; font-size: .8rem; background: transparent; border: 1px solid #e5584a; color: #ff9a8c; }
+.simtak .st-kinds { flex: 1 0 100%; display: flex; gap: 6px; }
+.simtak .st-kinds button { flex: 1; min-height: 38px; padding: 0 6px; font-size: .82rem; background: #b23c2f; }
+.simtak .st-on { display: block; color: #ff8a7d; font-size: .82rem; }
+.simtak .st-alert { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: 2px; background: #ff3b3b; border: 1px solid #fff; }
+.simtak .st-alert.planned { background: transparent; border: 1px dashed #ff8a7d; }
+.simtak-bar .st-feed.st-red { border-color: #e5584a; background: #3a1d1b; }
+
 /* Aircraft too close together */
 .simtak .st-conflict { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid #e5584a; border-radius: 8px; background: #3a1d1b; flex-shrink: 0; }
 .simtak .st-conflict svg, .simtak .st-alarm { color: #ff8a7d; flex-shrink: 0; }

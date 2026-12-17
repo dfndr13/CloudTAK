@@ -9,6 +9,8 @@ const AREAS = 'simtak-areas', POINTS = 'simtak-points', TAG = 'simtak-tag';
 const M = 111320, RAD = Math.PI / 180;
 export const COLORS: Record<string, string> = { unit: '#35a6ff', fire: '#ff7a38', flood: '#2b83ff', zone: '#b86bff', incident: '#ffd23f' };
 
+const ALERT_TAGS: Record<string, string> = { 911: '911 ALERT', bell: 'BELL', contact: 'IN CONTACT' };
+
 const LAYERS: LayerSpecification[] = [
     {
         id: 'simtak-fill', type: 'fill', source: AREAS, filter: ['==', ['geometry-type'], 'Polygon'],
@@ -40,6 +42,8 @@ const LAYERS: LayerSpecification[] = [
 export const MIDDLE = -1;
 
 export type Place = { lat: number; lon: number };
+/** Something on the map of a scenario being made */
+export type DraftSpot = Place & { item: number; label: string; color: string; moving: boolean };
 type Feature = GeoJSON.Feature<GeoJSON.Geometry>;
 
 /** A place on the map as metres from the middle of the scenario before it was turned */
@@ -51,6 +55,13 @@ export function toScenario(p: Place, place: Place, turn: number): { east: number
 
 const feature = (geometry: GeoJSON.Geometry, properties: Record<string, unknown>): Feature => ({ type: 'Feature', properties, geometry });
 const point = (lat: number, lon: number): GeoJSON.Point => ({ type: 'Point', coordinates: [lon, lat] });
+
+const circle = (p: Place, radius: number, properties: Record<string, unknown>): Feature => feature({
+    type: 'Polygon', coordinates: [Array.from({ length: 37 }, (_, i) => {
+        const a = (i % 36) * 10 * RAD;
+        return [p.lon + radius * Math.sin(a) / (M * Math.cos(p.lat * RAD)), p.lat + radius * Math.cos(a) / M];
+    })],
+}, properties);
 
 /** The same move and turn the server does when it plays the scenario */
 export function onMap(item: PreviewItem, place: Place, turn: number): Place {
@@ -78,8 +89,8 @@ export class SimtakLayers {
         const points = [
             ...ex.hazards.map((h) => feature(point(h.lat, h.lon), { label: h.label, color: h.color, order: 2 })),
             ...ex.units.map((u) => feature(point(u.lat, u.lon), {
-                label: u.air && u.alt > 0 ? `${u.callsign} · ${u.alt.toLocaleString()} ft` : u.callsign,
-                color: close.has(u.uid) ? '#ff3b3b' : u.color, close: close.has(u.uid), order: close.has(u.uid) ? 0 : 1,
+                label: `${u.alert ? `${ALERT_TAGS[u.alert] ?? 'ALERT'} · ` : ''}${u.callsign}${u.air && u.alt > 0 ? ` · ${u.alt.toLocaleString()} ft` : ''}`,
+                color: close.has(u.uid) || u.alert ? '#ff3b3b' : u.color, close: close.has(u.uid) || Boolean(u.alert), order: close.has(u.uid) || u.alert ? 0 : 1,
                 icon: u.glyph ? this.badge(u.glyph, u.color) : `2525D:${u.sidc}`,
             })),
         ];
@@ -94,31 +105,37 @@ export class SimtakLayers {
             const p = onMap(item, place, turn), color = COLORS[item.kind] ?? COLORS.unit;
             points.push(feature(point(p.lat, p.lon), { label: item.label, color, item: item.item, moving: item.item === moving }));
             if (item.radius > 0) {
-                const ring = Array.from({ length: 37 }, (_, i) => {
-                    const a = (i % 36) * 10 * RAD;
-                    return [p.lon + item.radius * Math.sin(a) / (M * Math.cos(p.lat * RAD)), p.lat + item.radius * Math.cos(a) / M];
-                });
-                areas.push(feature({ type: 'Polygon', coordinates: [ring] }, { kind: item.kind, color }));
+                areas.push(circle(p, item.radius, { kind: item.kind, color }));
             }
         }
         this.set(areas, points);
     }
 
+    draft(spots: DraftSpot[], rings: Array<Place & { radius: number; kind: string; color: string }>, lines: Array<{ points: Place[]; color: string }>): void {
+        this.set([
+            ...rings.filter((r) => r.radius > 0).map((r) => circle(r, r.radius, { kind: r.kind, color: r.color })),
+            ...lines.map((l) => feature({ type: 'LineString', coordinates: l.points.map((p) => [p.lon, p.lat]) }, { kind: 'line', color: l.color })),
+        ], spots.map((s) => feature(point(s.lat, s.lon), { label: s.label, color: s.color, item: s.item, moving: s.moving, order: s.moving ? 0 : 1 })));
+    }
+
     zoom(ex: Exercise | null, items: PreviewItem[], place: Place | null, turn: number): void {
-        const around = (p: Place, radius: number): Place[] => {
-            const lat = radius / M, lon = radius / (M * Math.cos(p.lat * RAD));
-            return [{ lat: p.lat - lat, lon: p.lon - lon }, { lat: p.lat + lat, lon: p.lon + lon }];
-        };
-        const spots: Place[] = ex
+        this.fit(ex
             ? [...ex.units, ...ex.hazards.flatMap((h) => h.ring.length ? h.ring.map(([lat, lon]) => ({ lat, lon })) : [h])]
-            : place ? [place, ...items.flatMap((i) => around(onMap(i, place, turn), i.radius))] : [];
-        if (!spots.length) return;
+            : place ? [place, ...items.map((i) => ({ ...onMap(i, place, turn), radius: i.radius }))] : [], Boolean(ex));
+    }
+
+    fit(all: Array<Place & { radius?: number }>, ex = false): void {
+        if (!all.length) return;
+        const spots = all.flatMap(({ lat: y, lon: x, radius = 0 }) => {
+            const lat = radius / M, lon = radius / (M * Math.cos(y * RAD));
+            return [{ lat: y - lat, lon: x - lon }, { lat: y + lat, lon: x + lon }];
+        });
         const lats = spots.map((s) => s.lat), lons = spots.map((s) => s.lon);
         // Leave room for CloudTAK's bars and this panel: below on a phone, on the right otherwise
         const { clientWidth: wide, clientHeight: high } = this.map.getContainer();
         const padding = wide <= 600
             ? { top: 90, bottom: Math.round(high * 0.58), left: 70, right: 100 }
-            : { top: 90, bottom: ex && wide >= 1200 ? Math.min(320, Math.round(high * 0.35)) : 80, left: 80, right: Math.min(440, Math.round(wide * 0.4)) };
+            : { top: 90, bottom: ex && wide >= 1200 ? Math.min(320, Math.round(high * 0.35)) : 80, left: 80, right: Math.min(500, Math.round(wide * 0.4)) };
         this.map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: 16 });
     }
 

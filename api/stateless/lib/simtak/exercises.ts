@@ -8,9 +8,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { CLIMB, SCENARIOS, TYPES, WORKER_SOURCE } from './bundle.js';
+import { CLIMB, TYPES, WORKER_SOURCE } from './bundle.js';
+import { chosen } from './own.js';
+import type { Chosen, Played } from './own.js';
 import { applyEdits, EditError, timelineOf } from './timeline.js';
-import type { Action, Edit, Timeline } from './timeline.js';
+import type { Action, AlertKind, Edit, Timeline } from './timeline.js';
 
 export type Unit = {
     uid: string; callsign: string; type: string; label: string; affiliation: string; color: string; glyph: string; sidc: string;
@@ -18,7 +20,10 @@ export type Unit = {
     /** Climbing or descending to this height */
     altTarget: number | null;
     moving: boolean; course: number; speed: number;
+    /** The emergency button it pressed, or nothing */
+    alert: string;
 };
+export type Alert = { unit: string; name: string; kind: string; from: number; to: number; now: boolean };
 export type Hazard = { id: string; kind: string; label: string; lat: number; lon: number; color: string; ring: number[][] };
 export type Line = { id: string; label: string; color: string; from: number[]; to: number[] };
 /** One thing moved before the start, in metres before the scenario is turned */
@@ -28,12 +33,14 @@ export type Limits = { distance: number; height: number };
 export type Conflict = { a: string; b: string; names: string[]; from: number; to: number; now: boolean; distance: number; height: number; closest: number };
 export type Comm = { from: string; text: string; kind: string; t: number };
 
-type Report = { status: 'playing' | 'paused' | 'finished'; elapsed: number; messages: number; units: Unit[]; hazards: Hazard[]; lines: Line[]; comms: Comm[]; conflicts: Conflict[] };
+type Report = { status: 'playing' | 'paused' | 'finished'; elapsed: number; messages: number; units: Unit[]; hazards: Hazard[]; lines: Line[]; comms: Comm[]; alerts: Alert[]; conflicts: Conflict[] };
 
 export type ExerciseState = Omit<Report, 'status'> & {
     id: string; scenario: string; title: string; duration: number;
     lat: number; lon: number; turn: number;
     limits: Limits;
+    /** Times as fast as real */
+    speed: number;
     status: 'starting' | 'playing' | 'paused' | 'finished' | 'failed';
     /** Why it failed */
     error: string;
@@ -56,13 +63,20 @@ export const LIMITS = {
 /** A message for the person, not a server fault */
 export class ExerciseError extends Error {}
 
-/** The scenario's actions with the trainer's changes */
-export function edited(actions: string, edits: Edit[]): Action[] {
+/** What is wrong with someone's scenario or changes is for them to read */
+export function told<T>(work: () => T): T {
     try {
-        return applyEdits(JSON.parse(actions) as Action[], edits, TYPES);
+        return work();
     } catch (err) {
         throw err instanceof EditError ? new ExerciseError(err.message) : err;
     }
+}
+
+/** The chosen scenario, and its actions with the trainer's changes */
+export function edited(choice: Chosen, edits: Edit[]): { scenario: Played; actions: Action[] } {
+    const scenario = told(() => chosen(choice));
+    if (!scenario) throw new ExerciseError('That scenario does not exist.');
+    return { scenario, actions: told(() => applyEdits(scenario.actions, edits, TYPES)) };
 }
 
 export class Exercises {
@@ -92,14 +106,12 @@ export class Exercises {
         return this.#running.get(owner)?.timeline ?? null;
     }
 
-    start(owner: string, opts: { scenario: string; lat: number; lon: number; turn: number; moves?: Move[]; limits?: Limits; edits?: Edit[] }): ExerciseState {
-        const scenario = SCENARIOS.find((s) => s.id === opts.scenario);
-        if (!scenario) throw new ExerciseError('That scenario does not exist.');
+    start(owner: string, opts: Chosen & { lat: number; lon: number; turn: number; moves?: Move[]; limits?: Limits; edits?: Edit[] }): ExerciseState {
+        const { scenario, actions } = edited(opts, opts.edits ?? []);
         const mine = this.#running.get(owner);
         if (mine && mine.state.status !== 'failed') throw new ExerciseError('You already have an exercise running. Stop it first.');
         if (this.#active().length >= LIMITS.exercises) throw new ExerciseError(`This server already runs ${LIMITS.exercises} exercises. Try again when one has stopped.`);
 
-        const actions = edited(scenario.actions, opts.edits ?? []);
         const worker = spawn(process.execPath, [`--max-old-space-size=${LIMITS.memoryMb}`, '--input-type=module', '-'], {
             stdio: ['pipe', 'ignore', 'pipe', 'ipc'],
             // Only the settings it needs: never CloudTAK's own secrets
@@ -110,8 +122,8 @@ export class Exercises {
             worker, timeline: timelineOf(actions, TYPES, CLIMB), started: now, heard: now, asked: now,
             state: {
                 id: randomUUID(), scenario: scenario.id, title: scenario.title, duration: scenario.duration,
-                lat: opts.lat, lon: opts.lon, turn: opts.turn, limits: opts.limits ?? { distance: 500, height: 100 }, status: 'starting', error: '',
-                elapsed: 0, messages: 0, units: [], hazards: [], lines: [], comms: [], conflicts: [],
+                lat: opts.lat, lon: opts.lon, turn: opts.turn, limits: opts.limits ?? { distance: 500, height: 100 }, speed: 1, status: 'starting', error: '',
+                elapsed: 0, messages: 0, units: [], hazards: [], lines: [], comms: [], alerts: [], conflicts: [],
             },
         };
         // Every error is listened for: one nobody listens for would stop CloudTAK.
@@ -151,6 +163,25 @@ export class Exercises {
         if (!found) throw new ExerciseError('You have no exercise running.');
         found.state.limits = limits;
         this.#tell(found, { limits });
+        return found.state;
+    }
+
+    setSpeed(owner: string, speed: number): ExerciseState {
+        const found = this.#running.get(owner);
+        if (!found) throw new ExerciseError('You have no exercise running.');
+        found.state.speed = speed;
+        this.#tell(found, { speed });
+        return found.state;
+    }
+
+    /** A unit presses its emergency button, or without a kind lets it go */
+    alert(owner: string, unit: string, kind: AlertKind | null): ExerciseState {
+        const found = this.#running.get(owner);
+        if (!found) throw new ExerciseError('You have no exercise running.');
+        const who = found.state.units.find((u) => u.uid === unit);
+        if (!who) throw new ExerciseError('That unit is not on the map any more.');
+        this.#tell(found, { alert: { unit, kind } });
+        who.alert = kind ?? '';
         return found.state;
     }
 

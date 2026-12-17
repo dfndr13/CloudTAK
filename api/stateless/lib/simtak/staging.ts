@@ -4,9 +4,9 @@
  */
 import zlib from 'node:zlib';
 import { AIRPORTS } from './airports.js';
-import { SCENARIOS } from './bundle.js';
 import type { Move } from './exercises.js';
 import { edited, ExerciseError } from './exercises.js';
+import type { Chosen } from './own.js';
 import type { Edit } from './timeline.js';
 import { MapTiles } from './tiles.js';
 import type { Point, Tile } from './tiles.js';
@@ -31,9 +31,9 @@ const PLANES = ['fixed_wing', 'fighter', 'attack_air', 'bomber', 'cargo_air', 't
 function wishes(type: string): Wish[] {
     if (PLANES.includes(type)) return [{ from: ['airport'], metres: 80_000 }];
     if (HELOS.includes(type)) return [{ from: ['airport', 'helipad'], metres: 40_000 }, { from: ['hospital'], metres: 4000 }];
-    if (['fire_engine', 'fire_truck', 'water_tender'].includes(type)) return [{ from: ['fire'], metres: 6000 }, LOT];
-    if (type === 'police') return [{ from: ['police'], metres: 6000 }, LOT];
-    if (type.startsWith('uas_')) return [LOT];
+    if (['fire_engine', 'fire_truck', 'water_tender', 'brush_truck', 'ambulance'].includes(type)) return [{ from: ['fire'], metres: 6000 }, LOT];
+    if (type === 'le_ground') return [{ from: ['police'], metres: 6000 }, LOT];
+    if (type.startsWith('uas_') || ['sar_ground', 'ground_vehicle', 'utility_vehicle'].includes(type)) return [LOT];
     return [];
 }
 
@@ -111,13 +111,11 @@ export class Staging {
      * Spots for every unit that starts on the ground and every flood from a river, best first.
      * What the person moved themselves (`moves`) is left out. `missing` says what could not be looked up.
      */
-    async find(owner: string, opts: { scenario: string; lat: number; lon: number; turn: number; moves: Move[]; edits?: Edit[] }): Promise<{ items: Staged[]; missing: string }> {
-        const scenario = SCENARIOS.find((s) => s.id === opts.scenario);
-        if (!scenario) throw new ExerciseError('That scenario does not exist.');
+    async find(owner: string, opts: Chosen & { lat: number; lon: number; turn: number; moves: Move[]; edits?: Edit[] }): Promise<{ items: Staged[]; missing: string }> {
+        const { scenario, actions } = edited(opts, opts.edits ?? []);
         if (this.busy.has(owner)) throw new ExerciseError('Still looking for places. Try again in a few seconds.');
         this.busy.add(owner);
         try {
-            const actions = edited(scenario.actions, opts.edits ?? []);
             const cos = Math.cos(opts.turn * RAD), sin = Math.sin(opts.turn * RAD);
             const turned = (east: number, north: number): [number, number] => [east * cos + north * sin, north * cos - east * sin];
             const moved = new Map(opts.moves.map((m) => [m.item, m]));

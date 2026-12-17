@@ -43,6 +43,13 @@
                 Above the ground. Messages that mention a height keep the old one.
             </p>
         </template>
+        <template v-if='plan'>
+            <h3>Emergency button</h3>
+            <SimtakAlerts
+                v-model='form.alerts'
+                :from='plan.heights[0][0]'
+            />
+        </template>
         <div
             v-if='wrong'
             class='st-error'
@@ -69,6 +76,7 @@
 
 <script setup lang='ts'>
 import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
+import SimtakAlerts from './SimtakAlerts.vue';
 import { clock, editUnit, rename, state } from './store.ts';
 
 const props = defineProps<{ item: number }>();
@@ -86,13 +94,14 @@ const form = reactive({
     callsign: now?.callsign ?? plan?.callsign ?? marker?.label ?? '',
     type: now?.type ?? plan?.type ?? '',
     heights: [...(now?.heights ?? plan?.heights.map((h) => h[1]) ?? [])],
+    alerts: (now?.alerts ?? plan?.alerts ?? []).map((a) => ({ ...a })),
 });
 const air = state.types.find((t) => t.id === plan?.type)?.air ?? false;
 // Aircraft stay aircraft: the orders of one make no sense for the other
 const types = computed(() => state.types.filter((t) => t.air === air));
 
 function save(): void {
-    wrong.value = marker ? rename(props.item, form.callsign) : editUnit({ item: props.item, callsign: form.callsign, type: form.type, heights: [...form.heights] });
+    wrong.value = marker ? rename(props.item, form.callsign) : editUnit({ item: props.item, callsign: form.callsign, type: form.type, heights: [...form.heights], alerts: form.alerts.map((a) => ({ ...a })) });
     if (!wrong.value) emit('done');
 }
 function original(): void {
@@ -101,5 +110,6 @@ function original(): void {
     form.callsign = plan.callsign;
     form.type = plan.type;
     form.heights = plan.heights.map((h) => h[1]);
+    form.alerts = plan.alerts.map((a) => ({ ...a }));
 }
 </script>

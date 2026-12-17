@@ -2508,5 +2508,25 @@
         "body": true,
         "query": false,
         "res": true
+    },
+    "POST /simtak/own/check": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/own/copy": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/speed": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/alert": {
+        "body": true,
+        "query": false,
+        "res": true
     }
 }

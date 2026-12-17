@@ -79,6 +79,21 @@
                         Stop
                     </button>
                 </div>
+                <div class='st-speed'>
+                    <span class='st-muted'>Speed</span>
+                    <div class='st-segmented'>
+                        <button
+                            v-for='n in SPEEDS'
+                            :key='n'
+                            type='button'
+                            :aria-pressed='ex.speed === n'
+                            :disabled='state.busy || ex.status === "finished"'
+                            @click='setSpeed(n)'
+                        >
+                            {{ n }}×
+                        </button>
+                    </div>
+                </div>
                 <div
                     class='st-tabs'
                     role='tablist'
@@ -174,17 +189,43 @@
                             <li
                                 v-for='u in byHeight'
                                 :key='u.uid'
-                                :class='{ "st-red": alarm.has(u.uid) }'
+                                :class='{ "st-red": alarm.has(u.uid) || u.alert }'
                             >
                                 <span
                                     class='st-dot'
                                     :style='{ background: u.color }'
                                 />
-                                <span class='st-name'>{{ u.callsign }} <span class='st-muted'>{{ u.label }}</span></span>
+                                <span class='st-name'>{{ u.callsign }} <span class='st-muted'>{{ u.label }}</span><b
+                                    v-if='u.alert'
+                                    class='st-on'
+                                >{{ ALERTS[u.alert] }}</b></span>
                                 <span class='text-end text-nowrap'>
                                     <b v-if='u.air'>{{ heightText(u) }}</b>
                                     <span class='st-muted d-block'>{{ u.moving ? `${Math.round(u.speed * 2.237)} mph` : 'still' }}</span>
                                 </span>
+                                <button
+                                    type='button'
+                                    class='st-other'
+                                    :title='u.alert ? `Cancel the alert of ${u.callsign}` : `${u.callsign} presses its emergency button`'
+                                    :aria-expanded='alerting === u.uid'
+                                    :disabled='state.busy'
+                                    @click='u.alert ? alert(u.uid, null) : alerting = alerting === u.uid ? "" : u.uid'
+                                >
+                                    {{ u.alert ? 'Cancel' : '911' }}
+                                </button>
+                                <div
+                                    v-if='alerting === u.uid && !u.alert'
+                                    class='st-kinds'
+                                >
+                                    <button
+                                        v-for='(name, kind) in ALERTS'
+                                        :key='kind'
+                                        type='button'
+                                        :disabled='state.busy'
+                                        @click='press(u.uid, String(kind))'
+                                        v-text='name'
+                                    />
+                                </div>
                             </li>
                         </ul>
                         <div class='st-limits'>
@@ -219,6 +260,11 @@
                 </div>
             </template>
         </template>
+
+        <SimtakBuild
+            v-else-if='build.own'
+            @saved='wanted = MINE'
+        />
 
         <template v-else>
             <div class='st-steps-head'>
@@ -256,6 +302,78 @@
                             v-text='g'
                         />
                     </div>
+                    <template v-if='group === MINE'>
+                        <div class='d-flex gap-2'>
+                            <button
+                                type='button'
+                                class='flex-fill'
+                                @click='startNew'
+                            >
+                                New scenario
+                            </button>
+                            <button
+                                type='button'
+                                class='st-second flex-fill'
+                                @click='file?.click()'
+                            >
+                                Open a file
+                            </button>
+                            <input
+                                ref='file'
+                                type='file'
+                                accept='.json,application/json'
+                                hidden
+                                @change='opened'
+                            >
+                        </div>
+                        <div
+                            v-for='s in build.mine'
+                            :key='s.id'
+                            class='st-mine'
+                        >
+                            <button
+                                type='button'
+                                class='st-card'
+                                :aria-pressed='state.picked === `own ${s.id}`'
+                                @click='chooseMine(s.id)'
+                            >
+                                <b v-text='s.own.title' />
+                                <span>{{ s.own.units.length }} unit{{ s.own.units.length === 1 ? '' : 's' }} · {{ Math.round(s.own.duration / 60000) }} min</span>
+                            </button>
+                            <div
+                                v-if='state.picked === `own ${s.id}`'
+                                class='d-flex gap-2'
+                            >
+                                <button
+                                    type='button'
+                                    class='st-second flex-fill'
+                                    @click='editMine(s.id)'
+                                >
+                                    Change
+                                </button>
+                                <button
+                                    type='button'
+                                    class='st-second flex-fill'
+                                    @click='download(s.id)'
+                                >
+                                    Download
+                                </button>
+                                <button
+                                    type='button'
+                                    class='st-stop flex-fill'
+                                    @click='erase(s.id)'
+                                >
+                                    {{ erasing === s.id ? 'Really?' : 'Delete' }}
+                                </button>
+                            </div>
+                        </div>
+                        <p class='st-muted'>
+                            They are kept in this browser. Download one to keep it safe, or to use it somewhere else.
+                        </p>
+                        <p class='st-muted'>
+                            To start from a ready-made one, pick it, put it on the map, and press Make it my own in the last step.
+                        </p>
+                    </template>
                     <button
                         v-for='s in shown'
                         :key='s.id'
@@ -375,6 +493,14 @@
                             Put all back
                         </button>
                     </div>
+                    <button
+                        type='button'
+                        class='st-second'
+                        :disabled='build.busy'
+                        @click='editChosen'
+                    >
+                        Make it my own
+                    </button>
                     <div
                         class='st-pick'
                         role='group'
@@ -466,7 +592,7 @@
                 <button
                     v-if='state.step < 4'
                     type='button'
-                    :disabled='state.step === 1 ? !picked : !state.place'
+                    :disabled='state.step === 1 ? !state.picked : !state.place'
                     @click='goTo(state.step + 1)'
                 >
                     Next
@@ -474,7 +600,7 @@
                 <button
                     v-else
                     type='button'
-                    :disabled='!picked || !state.place || state.busy'
+                    :disabled='!state.picked || !state.place || state.busy'
                     @click='play'
                 >
                     <IconPlayerPlayFilled :size='16' /> Play
@@ -488,22 +614,26 @@
 import { computed, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { IconAlertTriangle, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
+import SimtakBuild from './SimtakBuild.vue';
 import SimtakEdit from './SimtakEdit.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
-import { choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
+import { build, choose as chooseMine, download, editChosen, editMine, loadMine, openFile, remove, startNew } from './build.ts';
+import { ALERTS, alert, choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setSpeed, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
 import { COLORS, MIDDLE } from './layers.ts';
 import { wide } from './wide.ts';
 
 const STATUS: Record<string, string> = { starting: 'Starting', playing: 'Playing', paused: 'Paused', finished: 'Finished' };
+const SPEEDS = [1, 2, 5, 10];
 const STEPS = ['Scenario', 'Place', 'Turn', 'Adjust'];
 
 const router = useRouter();
 const body = useTemplateRef<HTMLElement>('body');
 const ex = computed(() => state.exercise);
 const picked = computed(() => state.scenarios.find((s) => s.id === state.picked));
-const groups = computed(() => [...new Set(state.scenarios.map((s) => s.group))]);
-const wanted = ref(picked.value?.group ?? '');
+const MINE = 'Mine';
+const groups = computed(() => [...new Set(state.scenarios.map((s) => s.group)), MINE]);
+const wanted = ref(state.own ? MINE : picked.value?.group ?? '');
 const group = computed({ get: () => wanted.value || groups.value[0], set: (g: string) => { wanted.value = g; } });
 const shown = computed(() => state.scenarios.filter((s) => s.group === group.value));
 /** "Flood rescue 4 — Priority rescue" without its group and number */
@@ -535,7 +665,7 @@ function changeText(item: number): string {
     if (!now) return '';
     if (!was) return `was ${state.preview.find((i) => i.item === item)?.label ?? ''}`;
     const type = state.types.find((t) => t.id === now.type)?.label ?? now.type;
-    return [now.callsign !== was.callsign ? `was ${was.callsign}` : '', now.type !== was.type ? `now ${type}` : '', now.heights.some((h, i) => h !== was.heights[i][1]) ? 'other heights' : ''].filter(Boolean).join(', ');
+    return [now.callsign !== was.callsign ? `was ${was.callsign}` : '', now.type !== was.type ? `now ${type}` : '', now.heights.some((h, i) => h !== was.heights[i][1]) ? 'other heights' : '', now.alerts && JSON.stringify(now.alerts) !== JSON.stringify(was.alerts) ? `${String(now.alerts.length)} alert${now.alerts.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
 }
 const movable = computed(() => placedItems().sort((a, b) => Number(a.kind === 'unit') - Number(b.kind === 'unit')));
 function spotText(item: number): string {
@@ -545,6 +675,26 @@ function spotText(item: number): string {
     return `${spot.what}${spot.name && spot.name !== spot.what ? `: ${spot.name}` : ''} · ${spot.metres < 160 ? `${String(Math.round(spot.metres * 0.328) * 10)} ft` : `${(spot.metres / 1609.34).toFixed(1)} mi`} away`;
 }
 const chosenName = computed(() => state.moving === MIDDLE ? 'the scenario' : placedItems().find((i) => i.item === state.moving)?.label);
+
+/** The unit whose alerts are shown to choose from */
+const alerting = ref('');
+function press(uid: string, kind: string): void {
+    alerting.value = '';
+    void alert(uid, kind);
+}
+const file = useTemplateRef<HTMLInputElement>('file');
+async function opened(e: Event): Promise<void> {
+    const field = e.target as HTMLInputElement, given = field.files?.[0];
+    if (given) await openFile(given);
+    field.value = '';       // the same file can be chosen again
+}
+const erasing = ref('');
+function erase(id: string): void {
+    if (erasing.value !== id) { erasing.value = id; return; }
+    erasing.value = '';
+    remove(id);
+    void pick('');
+}
 
 watch(() => state.step, () => { body.value?.scrollTo(0, 0); });
 
@@ -557,7 +707,7 @@ function cancel(): void {
 }
 
 onMounted(() => {
-    void loadScenarios();
+    void loadScenarios().then(loadMine);
     panelOpen(true);
 });
 onUnmounted(() => { panelOpen(false); });

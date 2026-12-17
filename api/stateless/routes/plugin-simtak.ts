@@ -8,6 +8,10 @@
  * - GET    /simtak/exercise               My exercise and everything on its map
  * - POST   /simtak/exercise               Start one
  * - POST   /simtak/exercise/:command      pause or resume
+ * - POST   /simtak/own/check            Look at a scenario someone made themselves
+ * - POST   /simtak/own/copy             Make one out of any scenario
+ * - POST   /simtak/speed                Play my exercise faster
+ * - POST   /simtak/alert                A unit presses its emergency button
  * - GET    /simtak/timeline              What happens when in my exercise
  * - POST   /simtak/limits                What counts as too close
  * - DELETE /simtak/exercise               Stop it
@@ -18,10 +22,9 @@ import Err from '@openaddresses/batch-error';
 import Auth from '../../common/auth.js';
 import type ConfigStateless from '../config.js';
 import { SCENARIOS, TYPES, VERSION } from '../lib/simtak/bundle.js';
-import { Exercises, ExerciseError } from '../lib/simtak/exercises.js';
+import { Exercises, ExerciseError, edited, told } from '../lib/simtak/exercises.js';
+import { asOwn, chosen, detail, ownScenario } from '../lib/simtak/own.js';
 import { Staging } from '../lib/simtak/staging.js';
-import { unitPlans } from '../lib/simtak/timeline.js';
-import type { Action } from '../lib/simtak/timeline.js';
 
 const exercises = new Exercises();
 const staging = new Staging();
@@ -55,17 +58,114 @@ const TimelineJson = Type.Object({
         heights: Type.Array(Type.Array(Type.Number())),
         orders: Type.Array(Type.Integer()),
         circling: Type.Array(Type.Array(Type.Integer())),
+        alerts: Type.Array(Type.Array(Type.Integer())),
     })),
     events: Type.Array(Type.Object({ t: Type.Integer(), label: Type.String() })),
     messages: Type.Array(Type.Object({ t: Type.Integer(), from: Type.String(), text: Type.String() })),
 });
+
+const AlertKindJson = Type.Union([Type.Literal('911'), Type.Literal('bell'), Type.Literal('contact')]);
+const PlannedAlertsJson = Type.Array(Type.Object({
+    kind: AlertKindJson,
+    from: Type.Integer({ minimum: 0 }),
+    to: Type.Union([Type.Null(), Type.Integer({ minimum: 0 })]),
+}), { maxItems: 20, description: 'When it presses its emergency button and lets it go, in milliseconds from the start' });
 
 const EditsJson = Type.Array(Type.Object({
     item: Type.Integer({ minimum: 0 }),
     callsign: Type.String({ minLength: 1, maxLength: 100 }),
     type: Type.String({ maxLength: 50 }),
     heights: Type.Array(Type.Number({ minimum: 0, maximum: 60000 }), { maxItems: 100 }),
+    alerts: Type.Optional(PlannedAlertsJson),
 }), { maxItems: 200, default: [], description: 'Units with another name, type or heights in feet (at the start, then one for each order to climb or descend), and other things on the map with another name (type empty, no heights)' });
+
+const DetailJson = Type.Object({
+    origin: Type.Array(Type.Number()),
+    duration: Type.Integer(),
+    preview: Type.Array(Type.Object({
+        item: Type.Integer(),
+        thing: Type.String(),
+        kind: Type.String(),
+        label: Type.String(),
+        east: Type.Number(),
+        north: Type.Number(),
+        radius: Type.Number(),
+    })),
+    timeline: TimelineJson,
+    units: Type.Array(Type.Object({
+        item: Type.Integer(),
+        callsign: Type.String(),
+        type: Type.String(),
+        heights: Type.Array(Type.Array(Type.Number())),
+        alerts: PlannedAlertsJson,
+    })),
+});
+
+const Lat = Type.Number({ minimum: -80, maximum: 80 }), Lon = Type.Number({ minimum: -180, maximum: 180 });
+const Time = Type.Integer({ minimum: 0, maximum: 4 * 60 * 60 * 1000 });
+const Metres = Type.Number({ minimum: 0, maximum: 100_000 });
+const Point = Type.Array(Type.Number(), { minItems: 2, maxItems: 2 });
+const Side = Type.Union([Type.Literal('friend'), Type.Literal('neutral'), Type.Literal('unknown'), Type.Literal('hostile')]);
+const OwnJson = Type.Object({
+    title: Type.String({ minLength: 1, maxLength: 80 }),
+    duration: Type.Integer({ minimum: 60_000, maximum: 4 * 60 * 60 * 1000 }),
+    units: Type.Array(Type.Object({
+        callsign: Type.String({ minLength: 1, maxLength: 30 }),
+        type: Type.String({ maxLength: 50 }),
+        side: Side,
+        lat: Lat,
+        lon: Lon,
+        alt: Type.Number({ minimum: 0, maximum: 60000 }),
+        t: Time,
+        orders: Type.Array(Type.Object({
+            t: Time,
+            do: Type.Union([Type.Literal('go'), Type.Literal('drive'), Type.Literal('circle'), Type.Literal('search'), Type.Literal('height'), Type.Literal('stay'), Type.Literal('side'), Type.Literal('leave')]),
+            lat: Type.Optional(Lat),
+            lon: Type.Optional(Lon),
+            radius: Type.Optional(Type.Number({ minimum: 20, maximum: 50_000 })),
+            speed: Type.Optional(Type.Number({ minimum: 0.5, maximum: 700 })),
+            straight: Type.Optional(Type.Boolean()),
+            alt: Type.Optional(Type.Number({ minimum: 0, maximum: 60000 })),
+            side: Type.Optional(Side),
+            points: Type.Optional(Type.Array(Point, { minItems: 2, maxItems: 100 })),
+        }), { maxItems: 30 }),
+        alerts: PlannedAlertsJson,
+    }), { maxItems: 60 }),
+    areas: Type.Array(Type.Object({
+        id: Type.String({ minLength: 1, maxLength: 60 }),
+        kind: Type.Union([Type.Literal('fire'), Type.Literal('flood'), Type.Literal('zone'), Type.Literal('incident')]),
+        label: Type.String({ maxLength: 100 }),
+        lat: Lat,
+        lon: Lon,
+        t: Time,
+        until: Type.Union([Type.Null(), Time]),
+        radius: Metres,
+        grown: Metres,
+        growMs: Time,
+        urgent: Type.Boolean(),
+    }), { maxItems: 60 }),
+    lines: Type.Array(Type.Object({
+        id: Type.String({ maxLength: 60 }),
+        t: Time,
+        from: Point,
+        to: Point,
+        label: Type.String({ maxLength: 100 }),
+        color: Type.String({ maxLength: 20 }),
+        dashed: Type.Boolean(),
+        until: Type.Union([Type.Null(), Time]),
+    }), { maxItems: 60 }),
+    messages: Type.Array(Type.Object({
+        t: Time,
+        from: Type.String({ maxLength: 60 }),
+        text: Type.String({ minLength: 1, maxLength: 500 }),
+        urgent: Type.Boolean(),
+    }), { maxItems: 200 }),
+}, { description: 'A scenario someone made themselves. Times in milliseconds, distances in metres, heights in feet, speeds in metres a second' });
+/** A ready-made scenario by its name, or one's own */
+const ChoiceJson = {
+    scenario: Type.Optional(Type.String({ maxLength: 100 })),
+    own: Type.Optional(OwnJson),
+};
 
 const ExerciseJson = Type.Object({
     exercise: Type.Union([Type.Null(), Type.Object({
@@ -78,6 +178,15 @@ const ExerciseJson = Type.Object({
         lon: Type.Number(),
         turn: Type.Number(),
         limits: LimitsJson,
+        speed: Type.Number(),
+        alerts: Type.Array(Type.Object({
+            unit: Type.String(),
+            name: Type.String(),
+            kind: Type.String(),
+            from: Type.Integer(),
+            to: Type.Integer(),
+            now: Type.Boolean(),
+        })),
         conflicts: Type.Array(Type.Object({
             a: Type.String(),
             b: Type.String(),
@@ -107,6 +216,7 @@ const ExerciseJson = Type.Object({
             alt: Type.Number(),
             altTarget: Type.Union([Type.Null(), Type.Number()]),
             moving: Type.Boolean(),
+            alert: Type.String(),
             course: Type.Number(),
             speed: Type.Number(),
         })),
@@ -146,7 +256,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         description: 'Ready-made training scenarios',
         res: Type.Object({
             version: Type.String(),
-            types: Type.Array(Type.Object({ id: Type.String(), label: Type.String(), air: Type.Boolean() })),
+            types: Type.Array(Type.Object({ id: Type.String(), label: Type.String(), air: Type.Boolean(), fixed: Type.Boolean(), speed: Type.Number(), alt: Type.Number() })),
             items: Type.Array(Type.Object(ScenarioJson)),
         }),
     }, async (req, res) => {
@@ -154,7 +264,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             await Auth.as_user(config, req);
             res.json({
                 version: VERSION,
-                types: Object.entries(TYPES).map(([id, type]) => ({ id, label: type.label, air: type.air })),
+                types: Object.entries(TYPES).map(([id, type]) => ({ id, label: type.label, air: type.air, fixed: type.fixed ?? false, speed: type.speed, alt: type.alt })),
                 items: SCENARIOS.map((s) => ({ id: s.id, title: s.title, group: s.group, about: s.about, duration: s.duration, units: s.units })),
             });
         } catch (err) {
@@ -167,32 +277,52 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         group: 'SimTAK',
         description: 'Where everything in a scenario starts, in metres from its middle, and its timeline in milliseconds',
         params: Type.Object({ scenario: Type.String({ maxLength: 100 }) }),
-        res: Type.Object({
-            preview: Type.Array(Type.Object({
-                item: Type.Integer(),
-                thing: Type.String(),
-                kind: Type.String(),
-                label: Type.String(),
-                east: Type.Number(),
-                north: Type.Number(),
-                radius: Type.Number(),
-            })),
-            timeline: TimelineJson,
-            units: Type.Array(Type.Object({
-                item: Type.Integer(),
-                callsign: Type.String(),
-                type: Type.String(),
-                heights: Type.Array(Type.Array(Type.Number())),
-            })),
-        }),
+        res: DetailJson,
     }, async (req, res) => {
         try {
             await Auth.as_user(config, req);
-            const found = SCENARIOS.find((s) => s.id === req.params.scenario);
+            const found = chosen(req.params);
             if (!found) throw new Err(404, null, 'That scenario does not exist.');
-            res.json({ preview: found.preview, timeline: found.timeline, units: unitPlans(JSON.parse(found.actions) as Action[]) });
+            res.json(detail(found));
         } catch (err) {
             Err.respond(err, res);
+        }
+    });
+
+    await schema.post('/simtak/own/check', {
+        name: 'Check Own SimTAK Scenario',
+        group: 'SimTAK',
+        description: 'Whether a scenario someone made can be played, and the same about it as for a ready-made one. It is not kept on the server',
+        body: Type.Object({ own: OwnJson }),
+        res: DetailJson,
+    }, async (req, res) => {
+        try {
+            await Auth.as_user(config, req);
+            res.json(told(() => detail(ownScenario(req.body.own))));
+        } catch (err) {
+            Err.respond(forPerson(err), res);
+        }
+    });
+
+    await schema.post('/simtak/own/copy', {
+        name: 'Copy SimTAK Scenario',
+        group: 'SimTAK',
+        description: 'A scenario at a place, with its changes, as one that can be edited',
+        body: Type.Object({
+            ...ChoiceJson,
+            lat: Type.Number({ minimum: -80, maximum: 80 }),
+            lon: Type.Number({ minimum: -180, maximum: 180 }),
+            turn: Type.Number({ minimum: 0, maximum: 360, default: 0 }),
+            moves: MovesJson,
+            edits: EditsJson,
+        }),
+        res: Type.Object({ own: OwnJson }),
+    }, async (req, res) => {
+        try {
+            await Auth.as_user(config, req);
+            res.json({ own: told(() => asOwn(edited(req.body, []).scenario, req.body)) });
+        } catch (err) {
+            Err.respond(forPerson(err), res);
         }
     });
 
@@ -201,7 +331,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         group: 'SimTAK',
         description: 'Airports, helipads, stations and parking lots units could start from, and rivers for floods, best first',
         body: Type.Object({
-            scenario: Type.String({ maxLength: 100 }),
+            ...ChoiceJson,
             lat: Type.Number({ minimum: -80, maximum: 80 }),
             lon: Type.Number({ minimum: -180, maximum: 180 }),
             turn: Type.Number({ minimum: 0, maximum: 360, default: 0 }),
@@ -249,7 +379,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         group: 'SimTAK',
         description: 'Start a scenario at a place. Dry run: nothing is sent to a TAK Server',
         body: Type.Object({
-            scenario: Type.String({ maxLength: 100 }),
+            ...ChoiceJson,
             lat: Type.Number({ minimum: -80, maximum: 80 }),
             lon: Type.Number({ minimum: -180, maximum: 180 }),
             turn: Type.Number({ minimum: 0, maximum: 360, default: 0 }),
@@ -291,6 +421,36 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         try {
             const user = await Auth.as_user(config, req);
             res.json({ exercise: exercises.setLimits(user.email, req.body) });
+        } catch (err) {
+            Err.respond(forPerson(err), res);
+        }
+    });
+
+    await schema.post('/simtak/speed', {
+        name: 'Set SimTAK Speed',
+        group: 'SimTAK',
+        description: 'Play the exercise this person has running faster, up to 10 times',
+        body: Type.Object({ speed: Type.Number({ minimum: 1, maximum: 10 }) }),
+        res: ExerciseJson,
+    }, async (req, res) => {
+        try {
+            const user = await Auth.as_user(config, req);
+            res.json({ exercise: exercises.setSpeed(user.email, req.body.speed) });
+        } catch (err) {
+            Err.respond(forPerson(err), res);
+        }
+    });
+
+    await schema.post('/simtak/alert', {
+        name: 'SimTAK Alert',
+        group: 'SimTAK',
+        description: 'A simulated unit presses its emergency button, or without a kind lets it go. Dry run: nothing is sent to a TAK Server',
+        body: Type.Object({ unit: Type.String({ maxLength: 100 }), kind: Type.Union([Type.Null(), AlertKindJson]) }),
+        res: ExerciseJson,
+    }, async (req, res) => {
+        try {
+            const user = await Auth.as_user(config, req);
+            res.json({ exercise: exercises.alert(user.email, req.body.unit, req.body.kind) });
         } catch (err) {
             Err.respond(forPerson(err), res);
         }

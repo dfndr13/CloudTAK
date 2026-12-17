@@ -1,5 +1,7 @@
 import { reactive } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
+import type { Map as MLMap } from 'maplibre-gl';
+import type { Own } from './build.ts';
 import { call } from './host.ts';
 import { MIDDLE, onMap, SimtakLayers, toScenario } from './layers.ts';
 import type { Place } from './layers.ts';
@@ -8,14 +10,17 @@ export type Scenario = { id: string; title: string; group: string; about: string
 export type Spot = { name: string; what: string; metres: number; lat: number; lon: number };
 export type PreviewItem = { item: number; thing: string; kind: string; label: string; east: number; north: number; radius: number };
 export type Timeline = {
-    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][] }>;
+    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][]; alerts: number[][] }>;
     events: Array<{ t: number; label: string }>;
     messages: Array<{ t: number; from: string; text: string }>;
 };
 export type Unit = {
     uid: string; callsign: string; type: string; label: string; affiliation: string; color: string; glyph: string; sidc: string;
-    lat: number; lon: number; air: boolean; alt: number; altTarget: number | null; moving: boolean; course: number; speed: number;
+    lat: number; lon: number; air: boolean; alt: number; altTarget: number | null; moving: boolean; course: number; speed: number; alert: string;
 };
+/** An emergency button pressed at `from` and let go at `to`, or never */
+export type PlannedAlert = { kind: string; from: number; to: number | null };
+export const ALERTS: Record<string, string> = { 911: '911 alert', bell: 'Ring the bell', contact: 'In contact' };
 export type Limits = { distance: number; height: number };
 export type Conflict = { a: string; b: string; names: string[]; from: number; to: number; now: boolean; distance: number; height: number; closest: number };
 export type Hazard = { id: string; kind: string; label: string; lat: number; lon: number; color: string; ring: number[][] };
@@ -23,14 +28,15 @@ export type Line = { id: string; label: string; color: string; from: number[]; t
 export type Exercise = {
     id: string; scenario: string; title: string; status: string; error: string;
     lat: number; lon: number; turn: number; elapsed: number; duration: number; messages: number;
-    units: Unit[]; hazards: Hazard[]; lines: Line[]; limits: Limits; conflicts: Conflict[];
+    units: Unit[]; hazards: Hazard[]; lines: Line[]; limits: Limits; conflicts: Conflict[]; speed: number;
+    alerts: Array<{ unit: string; name: string; kind: string; from: number; to: number; now: boolean }>;
     comms: Array<{ from: string; text: string; kind: string; t: number }>;
 };
 /** A unit that can be changed: [time, feet] at the start, then at every order to climb or descend */
-export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][] };
-export type Edit = { item: number; callsign: string; type: string; heights: number[] };
-export type UnitType = { id: string; label: string; air: boolean };
-type Detail = { preview: PreviewItem[]; timeline: Timeline; units: UnitPlan[] };
+export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][]; alerts: PlannedAlert[] };
+export type Edit = { item: number; callsign: string; type: string; heights: number[]; alerts?: PlannedAlert[] };
+export type UnitType = { id: string; label: string; air: boolean; fixed: boolean; speed: number; alt: number };
+export type Detail = { origin: number[]; duration: number; preview: PreviewItem[]; timeline: Timeline; units: UnitPlan[] };
 type Answer = { exercise: Exercise | null };
 
 const POLL_MS = 1000;
@@ -39,6 +45,8 @@ export const state = reactive({
     version: '',
     scenarios: [] as Scenario[],
     picked: '',
+    /** The picked one, if someone made it themselves */
+    own: null as Own | null,
     preview: [] as PreviewItem[],
     types: [] as UnitType[],
     /** The units of the picked scenario as written, and what was changed */
@@ -93,6 +101,8 @@ export function detach(): void {
     clearTimeout(timer);
     cancelPlacing();
     endAdjusting();
+    letGo?.();
+    letGo = undefined;
     turnstile++;
     try { layers?.remove(); } catch { /* map gone */ }
     layers = undefined;
@@ -102,12 +112,32 @@ export function detach(): void {
 
 /** The setup is only on the map while the panel is open; an exercise stays until it is stopped */
 let panel = false;
+let painter: ((layers: SimtakLayers) => void) | undefined;
+let holder: ((map: MLMap, layers: () => SimtakLayers | undefined) => () => void) | undefined;
+let letGo: (() => void) | undefined;
+
+/** While a scenario is being made, the map is for that */
+export function setPainter(paint?: typeof painter, hold?: typeof holder): void {
+    letGo?.();
+    letGo = undefined;
+    painter = paint;
+    holder = hold;
+    if (paint) { cancelPlacing(); endAdjusting(); }
+    if (hold && panel && api && !state.exercise) letGo = hold(api.map, () => layers);
+    draw();
+}
+let frame = 0;
+export function redraw(): void {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+}
 
 function draw(): void {
     if (!api) return;
     try {
         layers ??= new SimtakLayers(api.map);
         if (state.exercise) layers.exercise(state.exercise, tooClose());
+        else if (painter) { if (panel) painter(layers); else layers.clear(); }
         else if (panel && state.place) layers.preview(placedItems(), state.place, state.turn, state.moving, state.step === 4);
         else layers.clear();
     } catch { /* the map is loading or changing its basemap: drawn on the next go */ }
@@ -119,7 +149,7 @@ function show(exercise: Exercise | null): void {
     if (exercise && state.timelineOf !== exercise.id) void loadTimeline(exercise.id);
     draw();
     clearTimeout(timer);
-    if (exercise && exercise.status !== 'failed') timer = setTimeout(() => { void poll(); }, POLL_MS);
+    if (exercise && exercise.status !== 'failed') timer = setTimeout(() => { void poll(); }, exercise.speed > 1 ? POLL_MS / 2 : POLL_MS);
 }
 
 /** After a page reload the exercise is there but its timeline is not */
@@ -169,6 +199,7 @@ export async function loadScenarios(): Promise<void> {
 export async function pick(id: string): Promise<void> {
     if (id !== state.picked) { forgetMoves(); state.edits = {}; }
     state.picked = id;
+    state.own = null;
     state.preview = [];
     state.units = [];
     state.error = '';
@@ -184,6 +215,29 @@ export async function pick(id: string): Promise<void> {
         state.error = text(err);
     }
 }
+
+/** One someone made: it goes where they made it, until it is put somewhere else */
+export async function pickOwn(id: string, own: Own): Promise<void> {
+    cancelPlacing();
+    forgetMoves();
+    Object.assign(state, { edits: {}, picked: `own ${id}`, own, preview: [], units: [], place: null, turn: 0, error: '' });
+    draw();
+    try {
+        const { origin, preview, units } = await call<Detail>('own/check', 'POST', { own });
+        if (state.own !== null && state.picked === `own ${id}`) {
+            state.place = state.placedAt = { lat: origin[0], lon: origin[1] };
+            state.preview = preview;
+            state.units = units;
+            draw();
+            zoomTo();
+        }
+    } catch (err) {
+        state.error = text(err);
+    }
+}
+const choice = () => (state.own ? { own: state.own } : { scenario: state.picked });
+/** The picked scenario with everything that was changed */
+export const copyChoice = () => ({ ...choice(), lat: state.place?.lat, lon: state.place?.lon, turn: state.turn, moves: asMoves(), edits: Object.values(state.edits) });
 
 export function setTurn(turn: number): void {
     if (!state.place) return;
@@ -456,7 +510,7 @@ export async function findSpots(): Promise<void> {
     draw();
     try {
         const found = await call<{ items: Array<{ item: number; spots: Spot[] }>; missing: string }>('staging', 'POST',
-            { scenario: asked.id, lat: asked.place.lat, lon: asked.place.lon, turn: asked.turn, moves: asMoves(), edits: Object.values(state.edits) });
+            { ...choice(), lat: asked.place.lat, lon: asked.place.lon, turn: asked.turn, moves: asMoves(), edits: Object.values(state.edits) });
         // They may have gone on to something else by now
         if (state.exercise || state.picked !== asked.id || state.place !== asked.place || state.turn !== asked.turn) return;
         state.missing = found.missing;
@@ -500,11 +554,14 @@ export function editUnit(edit: Edit): string {
     if (!callsign) return 'It needs a name.';
     const taken = state.units.some((u) => u.item !== edit.item && (state.edits[u.item]?.callsign ?? u.callsign).toLowerCase() === callsign.toLowerCase());
     if (taken) return 'Another unit has that name.';
+    const last = (a: PlannedAlert, i: number, all: PlannedAlert[]) => a.to === null ? i === all.length - 1 : a.to > a.from && (i === all.length - 1 || a.to <= all[i + 1].from);
+    const alerts = [...(edit.alerts ?? plan.alerts)].sort((a, b) => a.from - b.from);
+    if (!alerts.every((a, i) => a.from > plan.heights[0][0] && last(a, i, alerts))) return `An alert has to start after ${clock(plan.heights[0][0])}, end after it starts, and not be on at the same time as another one.`;
     if (!edit.heights.every((h) => typeof h === 'number' && h >= 0 && h <= 60_000)) return 'Heights go from 0 to 60,000 ft.';
     const before = state.edits[edit.item]?.type ?? plan.type;
-    const same = callsign === plan.callsign && edit.type === plan.type && edit.heights.every((h, i) => h === plan.heights[i][1]);
+    const same = callsign === plan.callsign && edit.type === plan.type && edit.heights.every((h, i) => h === plan.heights[i][1]) && JSON.stringify(alerts) === JSON.stringify(plan.alerts);
     const rest = Object.fromEntries(Object.entries(state.edits).filter(([k]) => Number(k) !== edit.item));
-    state.edits = same ? rest : { ...rest, [edit.item]: { ...edit, callsign } };
+    state.edits = same ? rest : { ...rest, [edit.item]: { ...edit, callsign, alerts } };
     // Another type needs another place to start from
     if (edit.type !== before && state.staged[edit.item]) {
         state.staged = Object.fromEntries(Object.entries(state.staged).filter(([k]) => Number(k) !== edit.item));
@@ -542,9 +599,10 @@ export function putBack(): void {
 /** The panel is closed, or open again: the map is for other things in between */
 export function panelOpen(open: boolean): void {
     panel = open;
-    if (!open) { cancelPlacing(); endAdjusting(); }
+    if (!open) { cancelPlacing(); endAdjusting(); letGo?.(); letGo = undefined; }
     draw();
     if (!open || state.exercise) return;
+    if (painter) { if (holder && api && !letGo) letGo = holder(api.map, () => layers); return; }
     if (state.step === 2 && !state.place) startPlacing();
     if (state.step === 4) startAdjusting();
 }
@@ -555,6 +613,15 @@ export function zoomTo(): void {
     try {
         layers ??= new SimtakLayers(api.map);
         layers.zoom(state.exercise, placedItems(), state.place, state.turn);
+    } catch { /* map not ready */ }
+}
+
+/** Show all of these on the map */
+export function zoomAround(spots: Array<Place & { radius?: number }>): void {
+    if (!api || !spots.length) return;
+    try {
+        layers ??= new SimtakLayers(api.map);
+        layers.fit(spots);
     } catch { /* map not ready */ }
 }
 
@@ -598,9 +665,12 @@ export async function play(): Promise<void> {
     cancelPlacing();
     endAdjusting();
     const moves = asMoves();
-    await act('exercise', 'POST', { scenario: state.picked, lat: state.place.lat, lon: state.place.lon, turn: state.turn, moves, edits: Object.values(state.edits), limits: state.limits });
+    await act('exercise', 'POST', { ...choice(), lat: state.place.lat, lon: state.place.lon, turn: state.turn, moves, edits: Object.values(state.edits), limits: state.limits });
     if (!state.exercise && state.step === 4) startAdjusting();      // it did not start
 }
+export const setSpeed = (speed: number) => act('speed', 'POST', { speed });
+/** A unit presses its emergency button, or without a kind lets it go */
+export const alert = (unit: string, kind: string | null) => act('alert', 'POST', { unit, kind });
 export const pause = () => act('exercise/pause', 'POST');
 export const resume = () => act('exercise/resume', 'POST');
 export async function stop(): Promise<void> {

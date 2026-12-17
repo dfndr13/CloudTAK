@@ -7,6 +7,7 @@
             <div
                 v-if='latest'
                 class='st-feed'
+                :class='{ "st-red": latest.kind === "alert" && alarmed.has(latest.from) }'
             >
                 <time>{{ clock(latest.t) }}</time><b>{{ latest.from }}:</b> {{ latest.text }}
             </div>
@@ -40,6 +41,26 @@
             </button>
             <span class='st-badge'>DRY RUN</span>
             <span class='st-clock'>{{ clock(ex.elapsed) }} / {{ clock(ex.duration) }}</span>
+            <select
+                v-if='wide'
+                class='st-select'
+                title='Speed'
+                :value='ex.speed'
+                :disabled='state.busy || ex.status === "finished"'
+                @change='setSpeed(Number(($event.target as HTMLSelectElement).value))'
+            >
+                <option
+                    v-for='n in [1, 2, 5, 10]'
+                    :key='n'
+                    :value='n'
+                >
+                    {{ n }}×
+                </option>
+            </select>
+            <span
+                v-else-if='ex.speed > 1'
+                class='st-count'
+            >{{ ex.speed }}×</span>
             <template v-if='wide'>
                 <div
                     v-if='state.timelineOpen'
@@ -99,7 +120,7 @@
 import { computed, ref } from 'vue';
 import { IconChevronDown, IconChevronUp, IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-vue';
 import SimtakTimeline from './SimtakTimeline.vue';
-import { clock, pause, resume, state, stop } from './store.ts';
+import { clock, pause, resume, setSpeed, state, stop } from './store.ts';
 import { wide } from './wide.ts';
 
 const view = ref<'lanes' | 'heights' | 'list'>('lanes');
@@ -107,6 +128,7 @@ const ex = computed(() => state.exercise);
 /** The newest message, for ten seconds */
 const latest = computed(() => {
     const m = ex.value?.comms.at(-1);
-    return m && ex.value && ex.value.elapsed - m.t < 10_000 ? m : undefined;
+    return m && ex.value && ex.value.elapsed - m.t < 10_000 * ex.value.speed ? m : undefined;
 });
+const alarmed = computed(() => new Set((ex.value?.units ?? []).filter((u) => u.alert).map((u) => u.callsign)));
 </script>

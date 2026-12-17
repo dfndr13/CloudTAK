@@ -2,20 +2,24 @@
  * What happens when in a scenario, and the changes a trainer makes to its units. Also
  * used by scripts/build.mjs, so it only uses TypeScript that Node itself can leave out.
  */
-export type Types = Record<string, { label: string; air: boolean; /** Normal speed in metres a second */ speed: number }>;
+export type Types = Record<string, { label: string; air: boolean; /** A building */ fixed?: boolean; /** Normal speed in metres a second */ speed: number; /** A usual height in feet */ alt: number }>;
 export type Action = {
     t: number; action: string; uid?: string; callsign?: string; type?: string; alt?: number; mode?: string;
-    lat?: number; lon?: number; label?: string; from?: string; text?: string; params?: Record<string, unknown>;
+    lat?: number; lon?: number; label?: string; /** Who says it, or where a line starts */ from?: string | number[]; text?: string; state?: string; kind?: string; affiliation?: string;
+    id?: string; startRadius?: number; endRadius?: number; growMs?: number; durationMs?: number; color?: string; dashed?: boolean; to?: number[]; params?: Record<string, unknown>;
 };
 export type Timeline = {
-    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][] }>;
+    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][]; alerts: number[][] }>;
     events: Array<{ t: number; label: string }>;
     messages: Array<{ t: number; from: string; text: string }>;
 };
 /** A unit that can be changed. `heights` are its [time, feet]: at the start, then every order to climb or descend */
-export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][] };
+export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][]; alerts: PlannedAlert[] };
+/** An emergency button pressed at `from` and let go at `to`, or never */
+export type PlannedAlert = { kind: AlertKind; from: number; to: number | null };
+export type AlertKind = '911' | 'bell' | 'contact';
 /** Changes to the unit at this place in the list. `heights` in feet, one for each in its UnitPlan. Anything else on the map only gets another name: the rest is ignored */
-export type Edit = { item: number; callsign: string; type: string; heights: number[] };
+export type Edit = { item: number; callsign: string; type: string; heights: number[]; /** Instead of those in the scenario */ alerts?: PlannedAlert[] };
 
 export const MAX_HEIGHT = 60_000;
 export const MAX_NAME = 30;
@@ -32,7 +36,18 @@ export function unitPlans(actions: Action[]): UnitPlan[] {
     return actions.flatMap((a, item) => (a.action === 'spawn' ? [{
         item, callsign: String(a.callsign || a.uid), type: String(a.type),
         heights: [[a.t, a.alt || 0], ...heightOrders(actions, a.uid).map((o) => [o.a.t, o.a.alt || 0])],
+        alerts: alertsOf(actions, a.uid),
     }] : []));
+}
+
+export function alertsOf(actions: Action[], uid: string | undefined): PlannedAlert[] {
+    const out: PlannedAlert[] = [];
+    for (const a of actions.filter((x) => x.action === 'alert' && x.uid === uid).sort((x, y) => x.t - y.t)) {
+        const last = out.at(-1);
+        if (last && last.to === null) last.to = a.t;
+        if (a.state !== 'cancel') out.push({ kind: a.kind === 'bell' || a.kind === 'contact' ? a.kind : '911', from: a.t, to: null });
+    }
+    return out;
 }
 
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -94,12 +109,23 @@ export function applyEdits(actions: Action[], edits: Edit[], types: Types): Acti
         if (a.action === 'spawn') continue;
         if (a.label) a.label = rename(a.label);
         if (a.action === 'message') {
-            if (a.from) a.from = rename(a.from);
+            if (typeof a.from === 'string') a.from = rename(a.from);
             if (a.text) a.text = rename(a.text);
         }
     }
     for (const [item, label] of labels) out[item].label = label;
-    return out;
+    const last = Math.max(...actions.map((a) => a.t));
+    const planned = edits.flatMap((e) => (e.alerts && plans.some((p) => p.item === e.item) ? [{ unit: out[e.item], alerts: e.alerts }] : []));
+    const uids = planned.map((p) => p.unit.uid);
+    return [
+        ...out.filter((a) => a.action !== 'alert' || !uids.includes(a.uid)),
+        ...planned.flatMap(({ unit, alerts }) => [...alerts].sort((a, b) => a.from - b.from).flatMap((a, i, all) => {
+            const until = a.to ?? last, next = all[i + 1]?.from ?? Infinity;
+            if (a.from <= unit.t || a.from > last || until <= a.from || until > last) throw new EditError(`An alert of ${String(unit.callsign)} is not between when it appears and the end of the scenario.`);
+            if (until > next) throw new EditError(`Two alerts of ${String(unit.callsign)} are at the same time.`);
+            return [{ t: a.from, action: 'alert', uid: unit.uid, state: 'on', kind: a.kind }, ...(a.to === null ? [] : [{ t: a.to, action: 'alert', uid: unit.uid, state: 'cancel' }])];
+        })),
+    ];
 }
 
 /** Planned height of a unit as [time, feet] corners. `climb` is in feet a millisecond */
@@ -132,9 +158,31 @@ export function timelineOf(actions: Action[], types: Types, climb: number): Time
                 air: types[String(unit.type)]?.air ?? false, heights: heights(unit, orders, duration, climb),
                 orders: [...new Set(orders.map((a) => a.t).filter((t) => t > unit.t + 1000))],
                 circling: modes.flatMap((a, i) => (['orbit', 'pattern'].includes(a.mode ?? '') ? [[a.t, modes[i + 1] ? modes[i + 1].t : duration]] : [])),
+                alerts: alertsOf(actions, unit.uid).map((a) => [a.from, a.to ?? duration]),
             };
         }),
         events: actions.filter((a) => AREAS.includes(a.action) && a.label && !(a.lat === 0 && a.lon === 0)).map((a) => ({ t: a.t, label: String(a.label) })),
-        messages: actions.filter((a) => a.action === 'message').map((a) => ({ t: a.t, from: String(a.from || ''), text: String(a.text || '') })),
+        messages: actions.filter((a) => a.action === 'message').map((a) => ({ t: a.t, from: typeof a.from === 'string' ? a.from : '', text: String(a.text || '') })),
     };
+}
+
+/** Where things start, in metres east and north of the middle */
+export type PreviewItem = { item: number; thing: string; kind: string; label: string; east: number; north: number; radius: number };
+
+export function previewOf(actions: Action[], origin: number[]): PreviewItem[] {
+    const M = 111320, wrap = (lon: number) => ((lon + 180) % 360 + 360) % 360 - 180;
+    return actions.flatMap((a, item) => {
+        const { lat = 0, lon = 0 } = a;
+        if (a.action !== 'spawn' && !AREAS.includes(a.action) || lat === 0 && lon === 0) return [];
+        return [{
+            item,
+            // The same for markers that are one thing at different times, like a downed line that starts arcing
+            thing: `${a.action} ${a.id ?? a.uid ?? String(item)}`,
+            kind: a.action === 'spawn' ? 'unit' : a.action === 'fault' ? 'incident' : a.action,
+            label: String(a.callsign || a.label || ''),
+            east: Math.round(wrap(lon - origin[1]) * M * Math.cos(origin[0] * Math.PI / 180)),
+            north: Math.round((lat - origin[0]) * M),
+            radius: Math.round(a.endRadius || a.startRadius || 0),
+        }];
+    });
 }
