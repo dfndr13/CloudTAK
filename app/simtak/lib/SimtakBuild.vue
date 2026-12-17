@@ -111,6 +111,14 @@
                         :style='{ background: row.color }'
                     />
                     <span class='st-name'>{{ row.name }}<small>{{ row.about }}</small></span>
+                    <span
+                        v-if='row.facts.length'
+                        class='st-facts'
+                    ><b
+                        v-for='f in row.facts'
+                        :key='f'
+                        :class='{ "st-alert-text": /alert|bell|contact/i.test(f) }'
+                    >{{ f }}</b></span>
                 </button>
                 <SimtakThing
                     v-if='build.open === row.key'
@@ -199,9 +207,11 @@ import { computed, ref, useTemplateRef, watch } from 'vue';
 import SimtakThing from './SimtakThing.vue';
 import SimtakTime from './SimtakTime.vue';
 import { AREA_NAMES, add, addMessage, ask, build, closeBuild, hint, save, saveAndPlace, toggle, typeOf } from './build.ts';
-import type { Own } from './build.ts';
+import type { Own, OwnUnit } from './build.ts';
 import { COLORS } from './layers.ts';
-import { clock, state } from './store.ts';
+import { ALERTS, clock, feet, state } from './store.ts';
+
+const MOVING = ['go', 'drive', 'circle', 'search'];
 
 const emit = defineEmits<{ saved: [] }>();
 const body = useTemplateRef<HTMLElement>('body');
@@ -216,12 +226,43 @@ const ground = computed(() => {
     return state.types.filter((t) => !t.air).sort((a, b) => rank(a.id) - rank(b.id));
 });
 const rows = computed(() => [
-    ...own.value.areas.map((a, index) => ({ key: `area ${String(index)}`, kind: 'area', index, name: a.label || AREA_NAMES[a.kind], color: COLORS[a.kind], about: `${AREA_NAMES[a.kind]}, from ${clock(a.t)}${a.until === null ? '' : ` to ${clock(a.until)}`}` })),
-    ...own.value.units.map((u, index) => ({
+    ...own.value.areas.map((a, index) => ({ key: `area ${String(index)}`, kind: 'area', index, name: a.label || AREA_NAMES[a.kind], color: COLORS[a.kind], about: `${AREA_NAMES[a.kind]}, from ${clock(a.t)}${a.until === null ? '' : ` to ${clock(a.until)}`}`, facts: [] as string[] })),
+    // Highest aircraft first, as in the Units list while it plays
+    ...own.value.units.map((u, index) => ({ u, index, top: topOf(u) })).sort((a, b) => b.top - a.top).map(({ u, index }) => ({
         key: `unit ${String(index)}`, kind: 'unit', index, name: u.callsign || 'No name', color: COLORS.unit,
-        about: [typeOf(u.type)?.label, u.t ? `from ${clock(u.t)}` : '', u.orders.length ? `${String(u.orders.length)} order${u.orders.length > 1 ? 's' : ''}` : 'stays there', u.alerts.length ? 'alert' : ''].filter(Boolean).join(', '),
+        about: [typeOf(u.type)?.label, u.t ? `from ${clock(u.t)}` : '', u.orders.length ? `${String(u.orders.length)} order${u.orders.length > 1 ? 's' : ''}` : 'stays there'].filter(Boolean).join(', '),
+        facts: [heightOf(u), speedOf(u), ...u.alerts.map((a) => `${ALERTS[a.kind] ?? a.kind} at ${clock(a.from)}`)].filter(Boolean),
     })),
 ]);
+
+/** The highest it goes; vehicles below every aircraft */
+function topOf(u: OwnUnit): number {
+    if (!typeOf(u.type)?.air) return -1;
+    return Math.max(u.alt, ...u.orders.filter((o) => o.do === 'height').map((o) => o.alt ?? 0));
+}
+/** Where it starts and every climb or descent after, like 500 ft ↑ 1,000 ft */
+function heightOf(u: OwnUnit): string {
+    if (!typeOf(u.type)?.air) return 'On the ground';
+    let now = u.alt, text = now > 0 ? feet(now) : 'On the ground';
+    for (const o of [...u.orders].sort((a, b) => a.t - b.t)) {
+        if (o.do !== 'height' || o.alt === undefined || o.alt === now) continue;
+        text += ` ${o.alt > now ? '↑' : '↓'} ${feet(o.alt)}`;
+        now = o.alt;
+    }
+    // Shorter when it takes off: Ground ↑ 400 ft
+    return text.replace(/^On the ground (?=[↑↓])/, 'Ground ');
+}
+/** The speeds it moves at, from its orders or the normal speed of its type */
+function speedOf(u: OwnUnit): string {
+    const type = typeOf(u.type);
+    const moving = u.orders.filter((o) => MOVING.includes(o.do));
+    if (!moving.length) return 'still';
+    const mph = (ms: number) => Math.round(ms * 2.23694);
+    const road = moving.some((o) => o.do === 'drive' && !o.straight && o.speed === undefined);
+    const set = [...new Set(moving.filter((o) => !(o.do === 'drive' && o.speed === undefined && !o.straight)).map((o) => mph(o.speed ?? type?.speed ?? 0)))].sort((a, b) => a - b);
+    const text = set.length > 1 ? `${String(set[0])}–${String(set[set.length - 1])} mph` : set.length ? `${String(set[0])} mph` : '';
+    return [text, road ? 'road speed' : ''].filter(Boolean).join(', ');
+}
 const messages = computed(() => own.value.messages.map((m, index) => ({ ...m, index, key: `message ${String(index)}` })).sort((a, b) => a.t - b.t));
 
 const sure = ref(false);

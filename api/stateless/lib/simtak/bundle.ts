@@ -1,7 +1,7 @@
 // Made by scripts/build.mjs in the SimTAK plugin: change engine/ there, not this file.
 import type { PreviewItem, Timeline, Types } from './timeline.js';
 
-export const VERSION = "0.8.1";
+export const VERSION = "0.8.2";
 
 export type Scenario = {
     id: string; title: string; group: string; about: string;
