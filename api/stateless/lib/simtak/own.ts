@@ -12,8 +12,11 @@ import type { Action, Edit, PlannedAlert, PreviewItem, Timeline, UnitPlan } from
 export type Order = {
     t: number;
     /** go there, drive there by road (or straight), circle there, search an area, climb or descend, stay, change side, go away */
-    do: 'go' | 'drive' | 'circle' | 'search' | 'height' | 'stay' | 'side' | 'leave';
+    do: 'go' | 'drive' | 'circle' | 'search' | 'height' | 'heading' | 'stay' | 'side' | 'leave';
     lat?: number; lon?: number;
+    /** Fly this heading, in degrees, until the next order; turning left or right, or the shortest way */
+    heading?: number;
+    turn?: 'left' | 'right';
     /** Of the circle, or half the width of the searched area */
     radius?: number;
     speed?: number;
@@ -72,7 +75,7 @@ function unitActions(u: OwnUnit, n: number): Action[] {
     for (const o of [...u.orders].sort((a, b) => a.t - b.t)) {
         const t = Math.max(o.t, u.t), speed = o.speed ?? type.speed;
         const mode = (m: string, params: Record<string, unknown>) => { out.push({ t, action: 'mode', uid, mode: m, params }); };
-        if (['go', 'circle', 'height'].includes(o.do) && !type.air) throw new EditError(`${name} cannot fly. Let it drive there.`);
+        if (['go', 'circle', 'height', 'heading'].includes(o.do) && !type.air) throw new EditError(`${name} cannot fly. Let it drive there.`);
         if (type.fixed && ['drive', 'search'].includes(o.do)) throw new EditError(`${name} is a building and stays where it is.`);
         if (o.do === 'drive' && type.air) throw new EditError(`${name} cannot drive. Let it fly there.`);
         if (o.do === 'go') mode('inbound', { inboundStart: [u.lat, u.lon], inboundEnd: place(o, name), inboundT: 0, inboundSpeed: speed });
@@ -81,6 +84,7 @@ function unitActions(u: OwnUnit, n: number): Action[] {
         else if (o.do === 'search') mode('pattern', { patternPoints: o.points ?? passes(place(o, name), o.radius ?? 800), patternIdx: 0, patternSpeed: speed });
         else if (o.do === 'stay') mode('manual', {});
         else if (o.do === 'height') out.push({ t, action: 'altitude', uid, alt: o.alt ?? 0 });
+        else if (o.do === 'heading') mode('heading', { headingTo: ((o.heading ?? 0) % 360 + 360) % 360, ...(o.turn ? { headingTurn: o.turn } : {}), headingSpeed: speed });
         else if (o.do === 'side') out.push({ t, action: 'affiliation', uid, affiliation: o.side ?? 'friend' });
         else out.push({ t, action: 'remove', uid });
     }
@@ -168,6 +172,7 @@ function toOwn(title: string, actions: Action[], duration: number): Own {
                 if (a.action === 'stop') return [{ t, do: 'stay' }];
                 if (a.action === 'remove') return [{ t, do: 'leave' }];
                 if (a.action !== 'mode') return [];
+                if (a.mode === 'heading') return [{ t, do: 'heading', heading: num(p.headingTo, 0), ...(p.headingTurn === 'left' || p.headingTurn === 'right' ? { turn: p.headingTurn } : {}), ...(typeof p.headingSpeed === 'number' ? { speed: p.headingSpeed } : {}) }];
                 if (a.mode === 'orbit') return [{ t, do: 'circle', ...to('orbitCenter'), radius: num(p.orbitRadius, 1000) }];
                 if (a.mode === 'inbound') return [{ t, do: 'go', ...to('inboundEnd'), speed: num(p.inboundSpeed, 60) }];
                 if (a.mode === 'drive') return [{ t, do: 'drive', ...to('driveTo'), ...(p.driveSpeed ? { speed: num(p.driveSpeed, 15) } : {}), ...(p.driveOffroad ? { straight: true } : {}) }];

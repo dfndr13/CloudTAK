@@ -4,6 +4,8 @@
  */
 export type Types = Record<string, { label: string; air: boolean; /** A building */ fixed?: boolean; /** Normal speed in metres a second */ speed: number; /** A usual height in feet */ alt: number }>;
 export type Action = {
+    /** behavior: what a drone does when it loses link */
+    behavior?: string;
     t: number; action: string; uid?: string; callsign?: string; type?: string; alt?: number; mode?: string;
     lat?: number; lon?: number; label?: string; /** Who says it, or where a line starts */ from?: string | number[]; text?: string; state?: string; kind?: string; affiliation?: string;
     id?: string; startRadius?: number; endRadius?: number; growMs?: number; durationMs?: number; color?: string; dashed?: boolean; to?: number[]; params?: Record<string, unknown>;
@@ -17,7 +19,13 @@ export type Timeline = {
 export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][]; alerts: PlannedAlert[] };
 /** An emergency button pressed at `from` and let go at `to`, or never */
 export type PlannedAlert = { kind: AlertKind; from: number; to: number | null };
-export type AlertKind = '911' | 'bell' | 'contact';
+export type AlertKind = '911' | 'bell' | 'contact' | LinkKind;
+/** Lost link: a drone flies home, holds a minute and then flies home, or goes silent. Anything else can only go silent (lost contact) */
+export type LinkKind = 'link-home' | 'link-hold' | 'link-silent';
+export const LINK_KINDS: readonly string[] = ['link-home', 'link-hold', 'link-silent'];
+export const isLink = (kind: string): boolean => LINK_KINDS.includes(kind);
+/** Only drones can fly home on their own */
+export const isDrone = (type: string): boolean => type.startsWith('uas_');
 /** Changes to the unit at this place in the list. `heights` in feet, one for each in its UnitPlan. Anything else on the map only gets another name: the rest is ignored */
 export type Edit = { item: number; callsign: string; type: string; heights: number[]; /** Instead of those in the scenario */ alerts?: PlannedAlert[] };
 
@@ -40,14 +48,17 @@ export function unitPlans(actions: Action[]): UnitPlan[] {
     }] : []));
 }
 
+/** Its alerts and lost links, in time order */
 export function alertsOf(actions: Action[], uid: string | undefined): PlannedAlert[] {
     const out: PlannedAlert[] = [];
-    for (const a of actions.filter((x) => x.action === 'alert' && x.uid === uid).sort((x, y) => x.t - y.t)) {
-        const last = out.at(-1);
-        if (last && last.to === null) last.to = a.t;
-        if (a.state !== 'cancel') out.push({ kind: a.kind === 'bell' || a.kind === 'contact' ? a.kind : '911', from: a.t, to: null });
+    const open = (link: boolean) => [...out].reverse().find((p) => p.to === null && isLink(p.kind) === link);
+    for (const a of actions.filter((x) => (x.action === 'alert' || x.action === 'link') && x.uid === uid).sort((x, y) => x.t - y.t)) {
+        const link = a.action === 'link', last = open(link);
+        if (last) last.to = a.t;
+        if (link && a.state === 'lost') out.push({ kind: a.kind === 'hold' || a.kind === 'silent' ? `link-${a.kind}` : 'link-home', from: a.t, to: null });
+        else if (!link && a.state !== 'cancel') out.push({ kind: a.kind === 'bell' || a.kind === 'contact' ? a.kind : '911', from: a.t, to: null });
     }
-    return out;
+    return out.sort((x, y) => x.from - y.from);
 }
 
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -118,11 +129,15 @@ export function applyEdits(actions: Action[], edits: Edit[], types: Types): Acti
     const planned = edits.flatMap((e) => (e.alerts && plans.some((p) => p.item === e.item) ? [{ unit: out[e.item], alerts: e.alerts }] : []));
     const uids = planned.map((p) => p.unit.uid);
     return [
-        ...out.filter((a) => a.action !== 'alert' || !uids.includes(a.uid)),
-        ...planned.flatMap(({ unit, alerts }) => [...alerts].sort((a, b) => a.from - b.from).flatMap((a, i, all) => {
-            const until = a.to ?? last, next = all[i + 1]?.from ?? Infinity;
-            if (a.from <= unit.t || a.from > last || until <= a.from || until > last) throw new EditError(`An alert of ${String(unit.callsign)} is not between when it appears and the end of the scenario.`);
-            if (until > next) throw new EditError(`Two alerts of ${String(unit.callsign)} are at the same time.`);
+        ...out.filter((a) => !['alert', 'link'].includes(a.action) || !uids.includes(a.uid)),
+        ...planned.flatMap(({ unit, alerts }) => [...alerts].sort((a, b) => a.from - b.from).flatMap((a, i, all): Action[] => {
+            const until = a.to ?? last, next = all[i + 1]?.from ?? Infinity, name = String(unit.callsign);
+            if (a.from <= unit.t || a.from > last || until <= a.from || until > last) throw new EditError(`An alert or lost link of ${name} is not between when it appears and the end of the scenario.`);
+            if (until > next) throw new EditError(`Two alerts or lost links of ${name} are at the same time.`);
+            if (isLink(a.kind)) {
+                if (a.kind !== 'link-silent' && !isDrone(String(unit.type))) throw new EditError(`${name} is not a drone, so it cannot fly home by itself. Let it lose contact instead.`);
+                return [{ t: a.from, action: 'link', uid: unit.uid, state: 'lost', kind: a.kind.slice(5), behavior: a.kind.slice(5) }, ...(a.to === null ? [] : [{ t: a.to, action: 'link', uid: unit.uid, state: 'restored' }])];
+            }
             return [{ t: a.from, action: 'alert', uid: unit.uid, state: 'on', kind: a.kind }, ...(a.to === null ? [] : [{ t: a.to, action: 'alert', uid: unit.uid, state: 'cancel' }])];
         })),
     ];
@@ -158,7 +173,8 @@ export function timelineOf(actions: Action[], types: Types, climb: number): Time
                 air: types[String(unit.type)]?.air ?? false, heights: heights(unit, orders, duration, climb),
                 orders: [...new Set(orders.map((a) => a.t).filter((t) => t > unit.t + 1000))],
                 circling: modes.flatMap((a, i) => (['orbit', 'pattern'].includes(a.mode ?? '') ? [[a.t, modes[i + 1] ? modes[i + 1].t : duration]] : [])),
-                alerts: alertsOf(actions, unit.uid).map((a) => [a.from, a.to ?? duration]),
+                // A third number 1 marks a lost link
+                alerts: alertsOf(actions, unit.uid).map((a) => [a.from, a.to ?? duration, ...(isLink(a.kind) ? [1] : [])]),
             };
         }),
         events: actions.filter((a) => AREAS.includes(a.action) && a.label && !(a.lat === 0 && a.lon === 0)).map((a) => ({ t: a.t, label: String(a.label) })),

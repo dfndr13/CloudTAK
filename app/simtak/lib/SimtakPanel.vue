@@ -198,21 +198,102 @@
                                 <span class='st-name'>{{ u.callsign }} <span class='st-muted'>{{ u.label }}</span><b
                                     v-if='u.alert'
                                     class='st-on'
-                                >{{ ALERTS[u.alert] }}</b></span>
+                                >{{ ALERTS[u.alert] }}</b><b
+                                    v-if='u.link'
+                                    class='st-on st-link'
+                                >{{ linkText(u) }}</b></span>
                                 <span class='text-end text-nowrap'>
                                     <b v-if='u.air'>{{ heightText(u) }}</b>
-                                    <span class='st-muted d-block'>{{ u.moving ? `${Math.round(u.speed * 2.237)} mph` : 'still' }}</span>
+                                    <span class='st-muted d-block'>{{ u.moving ? `${Math.round(u.speed * 2.237)} mph` : 'still' }}{{ u.heading !== null && !u.link ? ` · hdg ${String(u.heading).padStart(3, '0')}` : '' }}</span>
                                 </span>
+                                <button
+                                    type='button'
+                                    class='st-other'
+                                    :title='`Give ${u.callsign} an order`'
+                                    :aria-expanded='ordering === u.uid'
+                                    @click='openOrder(u.uid)'
+                                >
+                                    Order
+                                </button>
                                 <button
                                     type='button'
                                     class='st-other'
                                     :title='u.alert ? `Cancel the alert of ${u.callsign}` : `${u.callsign} presses its emergency button`'
                                     :aria-expanded='alerting === u.uid'
                                     :disabled='state.busy'
-                                    @click='u.alert ? alert(u.uid, null) : alerting = alerting === u.uid ? "" : u.uid'
+                                    @click='u.alert ? alert(u.uid, null) : (alerting = alerting === u.uid ? "" : u.uid, ordering = "")'
                                 >
                                     {{ u.alert ? 'Cancel' : '911' }}
                                 </button>
+                                <form
+                                    v-if='ordering === u.uid'
+                                    class='st-orderbox'
+                                    @submit.prevent='send(u.uid)'
+                                >
+                                    <div
+                                        v-if='u.link'
+                                        class='st-kinds'
+                                    >
+                                        <button
+                                            type='button'
+                                            :disabled='state.busy'
+                                            @click='give(u.uid, { kind: "restore" })'
+                                        >
+                                            {{ u.link.drone ? 'Restore link' : 'Back in contact' }}
+                                        </button>
+                                    </div>
+                                    <div
+                                        v-else
+                                        class='st-kinds'
+                                        role='group'
+                                        :aria-label='u.type.startsWith("uas_") ? "Lost link" : "Lost contact"'
+                                    >
+                                        <span
+                                            v-if='u.type.startsWith("uas_")'
+                                            class='st-muted'
+                                        >Lost link:</span>
+                                        <button
+                                            v-for='(name, kind) in LIVE_LINK(u.type)'
+                                            :key='kind'
+                                            type='button'
+                                            :disabled='state.busy'
+                                            @click='give(u.uid, { kind: "link", behavior: String(kind).slice(5) as "home" | "hold" | "silent" })'
+                                            v-text='name'
+                                        />
+                                    </div>
+                                    <div
+                                        v-if='u.air'
+                                        class='st-line'
+                                    >
+                                        <input
+                                            v-model='typedOrder'
+                                            type='text'
+                                            maxlength='120'
+                                            autocomplete='off'
+                                            :aria-label='`Order for ${u.callsign}`'
+                                            placeholder='turn left 270, climb 1500'
+                                        >
+                                        <button
+                                            type='submit'
+                                            :disabled='state.busy'
+                                        >
+                                            Send
+                                        </button>
+                                    </div>
+                                    <p
+                                        v-if='u.air'
+                                        class='st-muted'
+                                    >
+                                        {{ EXAMPLES }}
+                                    </p>
+                                    <p
+                                        v-if='told.text'
+                                        :class='told.bad ? "st-error" : "st-muted"'
+                                        role='status'
+                                    >
+                                        {{ told.text }}
+                                    </p>
+                                </form>
                                 <div
                                     v-if='alerting === u.uid && !u.alert'
                                     class='st-kinds'
@@ -618,7 +699,9 @@ import SimtakBuild from './SimtakBuild.vue';
 import SimtakEdit from './SimtakEdit.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
 import { build, choose as chooseMine, download, editChosen, editMine, loadMine, openFile, remove, startNew } from './build.ts';
-import { ALERTS, alert, choose, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setSpeed, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
+import { EXAMPLES, parseOrder } from './orders.ts';
+import type { Order } from './orders.ts';
+import { ALERTS, alert, choose, linkKinds, linkText, order, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setSpeed, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
 import { COLORS, MIDDLE } from './layers.ts';
 import { wide } from './wide.ts';
@@ -678,6 +761,30 @@ const chosenName = computed(() => state.moving === MIDDLE ? 'the scenario' : pla
 
 /** The unit whose alerts are shown to choose from */
 const alerting = ref('');
+// Short names for the buttons: three long ones do not fit side by side
+const LIVE_LINK = (type: string): Record<string, string> => type.startsWith('uas_') ? { 'link-home': 'Fly home', 'link-hold': 'Hold, then home', 'link-silent': 'Go silent' } : linkKinds(type);
+const ordering = ref(''), typedOrder = ref(''), told = reactive({ text: '', bad: false });
+function openOrder(uid: string): void {
+    ordering.value = ordering.value === uid ? '' : uid;
+    alerting.value = '';
+    typedOrder.value = '';
+    told.text = '';
+}
+async function give(uid: string, what: Order): Promise<void> {
+    const { note, error } = await order(uid, what);
+    told.text = error || note;
+    told.bad = Boolean(error);
+    if (!error) typedOrder.value = '';
+}
+async function send(uid: string): Promise<void> {
+    const what = parseOrder(typedOrder.value);
+    if ('error' in what) {
+        told.text = what.error;
+        told.bad = true;
+        return;
+    }
+    await give(uid, what);
+}
 function press(uid: string, kind: string): void {
     alerting.value = '';
     void alert(uid, kind);

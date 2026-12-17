@@ -23,6 +23,7 @@ import Auth from '../../common/auth.js';
 import type ConfigStateless from '../config.js';
 import { SCENARIOS, TYPES, VERSION } from '../lib/simtak/bundle.js';
 import { Exercises, ExerciseError, edited, told } from '../lib/simtak/exercises.js';
+import type { Order } from '../lib/simtak/exercises.js';
 import { asOwn, chosen, detail, ownScenario } from '../lib/simtak/own.js';
 import { Staging } from '../lib/simtak/staging.js';
 
@@ -66,10 +67,10 @@ const TimelineJson = Type.Object({
 
 const AlertKindJson = Type.Union([Type.Literal('911'), Type.Literal('bell'), Type.Literal('contact')]);
 const PlannedAlertsJson = Type.Array(Type.Object({
-    kind: AlertKindJson,
+    kind: Type.Union([AlertKindJson, Type.Literal('link-home'), Type.Literal('link-hold'), Type.Literal('link-silent')], { description: 'An emergency button, or lost link: fly home, hold a minute then fly home, or go silent' }),
     from: Type.Integer({ minimum: 0 }),
     to: Type.Union([Type.Null(), Type.Integer({ minimum: 0 })]),
-}), { maxItems: 20, description: 'When it presses its emergency button and lets it go, in milliseconds from the start' });
+}), { maxItems: 20, description: 'When it presses its emergency button or loses link, and when that ends, in milliseconds from the start' });
 
 const EditsJson = Type.Array(Type.Object({
     item: Type.Integer({ minimum: 0 }),
@@ -119,7 +120,9 @@ const OwnJson = Type.Object({
         t: Time,
         orders: Type.Array(Type.Object({
             t: Time,
-            do: Type.Union([Type.Literal('go'), Type.Literal('drive'), Type.Literal('circle'), Type.Literal('search'), Type.Literal('height'), Type.Literal('stay'), Type.Literal('side'), Type.Literal('leave')]),
+            do: Type.Union([Type.Literal('go'), Type.Literal('drive'), Type.Literal('circle'), Type.Literal('search'), Type.Literal('height'), Type.Literal('heading'), Type.Literal('stay'), Type.Literal('side'), Type.Literal('leave')]),
+            heading: Type.Optional(Type.Number({ minimum: 0, maximum: 360 })),
+            turn: Type.Optional(Type.Union([Type.Literal('left'), Type.Literal('right')])),
             lat: Type.Optional(Lat),
             lon: Type.Optional(Lon),
             radius: Type.Optional(Type.Number({ minimum: 20, maximum: 50_000 })),
@@ -167,8 +170,7 @@ const ChoiceJson = {
     own: Type.Optional(OwnJson),
 };
 
-const ExerciseJson = Type.Object({
-    exercise: Type.Union([Type.Null(), Type.Object({
+const ExerciseStateJson = Type.Object({
         id: Type.String(),
         scenario: Type.String(),
         title: Type.String(),
@@ -217,6 +219,8 @@ const ExerciseJson = Type.Object({
             altTarget: Type.Union([Type.Null(), Type.Number()]),
             moving: Type.Boolean(),
             alert: Type.String(),
+            link: Type.Union([Type.Null(), Type.Object({ behavior: Type.String(), phase: Type.String(), drone: Type.Boolean() })]),
+            heading: Type.Union([Type.Null(), Type.Number()]),
             course: Type.Number(),
             speed: Type.Number(),
         })),
@@ -242,7 +246,10 @@ const ExerciseJson = Type.Object({
             kind: Type.String(),
             t: Type.Integer(),
         })),
-    })]),
+    });
+
+const ExerciseJson = Type.Object({
+    exercise: Type.Union([Type.Null(), ExerciseStateJson]),
 });
 
 function forPerson(err: unknown): unknown {
@@ -451,6 +458,38 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         try {
             const user = await Auth.as_user(config, req);
             res.json({ exercise: exercises.alert(user.email, req.body.unit, req.body.kind) });
+        } catch (err) {
+            Err.respond(forPerson(err), res);
+        }
+    });
+
+    await schema.post('/simtak/order', {
+        name: 'SimTAK Order',
+        group: 'SimTAK',
+        description: 'An order to a simulated unit while it plays: fly a heading, climb or descend, change speed, lose link or get it back. Dry run: nothing is sent to a TAK Server',
+        body: Type.Object({
+            unit: Type.String({ maxLength: 100 }),
+            // One object, not a choice of objects: the validator drops fields of the other choices
+            order: Type.Object({
+                kind: Type.Union([Type.Literal('fly'), Type.Literal('link'), Type.Literal('restore')]),
+                heading: Type.Optional(Type.Number({ minimum: 0, maximum: 360 })),
+                by: Type.Optional(Type.Number({ minimum: 1, maximum: 359 })),
+                turn: Type.Optional(Type.Union([Type.Literal('left'), Type.Literal('right')])),
+                speed: Type.Optional(Type.Number({ minimum: 0.5, maximum: 700, description: 'Metres a second' })),
+                alt: Type.Optional(Type.Number({ minimum: 0, maximum: 60000, description: 'Feet' })),
+                behavior: Type.Optional(Type.Union([Type.Literal('home'), Type.Literal('hold'), Type.Literal('silent')], { description: 'For lost link' })),
+            }),
+        }),
+        res: Type.Object({ note: Type.String(), exercise: ExerciseStateJson }),
+    }, async (req, res) => {
+        try {
+            const user = await Auth.as_user(config, req);
+            const o = req.body.order;
+            const order: Order = o.kind === 'restore' ? { kind: 'restore' }
+                : o.kind === 'link' ? { kind: 'link', behavior: o.behavior ?? 'home' }
+                    : { kind: 'fly', heading: o.heading, by: o.by, turn: o.turn, speed: o.speed, alt: o.alt };
+            const { note, state } = await exercises.order(user.email, req.body.unit, order);
+            res.json({ note, exercise: state });
         } catch (err) {
             Err.respond(forPerson(err), res);
         }

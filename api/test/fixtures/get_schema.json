@@ -2528,5 +2528,10 @@
         "body": true,
         "query": false,
         "res": true
+    },
+    "POST /simtak/order": {
+        "body": true,
+        "query": false,
+        "res": true
     }
 }

@@ -103,6 +103,42 @@
                 step='50'
                 @change='number($event, 0, 60000, (n) => { o.alt = n; })'
             > ft</label>
+            <div
+                v-if='o.do === "heading"'
+                class='st-line'
+            >
+                <label>heading <input
+                    :value='o.heading'
+                    type='number'
+                    min='0'
+                    max='360'
+                    step='5'
+                    aria-label='Heading in degrees'
+                    @change='number($event, 0, 360, (n) => { o.heading = n % 360; })'
+                >°</label>
+                <select
+                    :value='o.turn ?? ""'
+                    aria-label='Which way it turns'
+                    @change='turn($event, o)'
+                >
+                    <option value=''>shortest way</option>
+                    <option value='left'>turning left</option>
+                    <option value='right'>turning right</option>
+                </select>
+                <label>speed <input
+                    :value='Math.round((o.speed ?? type?.speed ?? 0) * MPH)'
+                    type='number'
+                    min='2'
+                    step='5'
+                    @change='speed($event, o)'
+                > mph</label>
+            </div>
+            <p
+                v-if='o.do === "heading"'
+                class='st-muted'
+            >
+                It flies that way until its next order.
+            </p>
             <label v-if='o.do === "side"'><span>Becomes</span><select v-model='o.side'>
                 <option
                     v-for='(name, id) in SIDES'
@@ -136,8 +172,9 @@
                 v-text='WHAT[id]'
             />
         </select>
-        <h3>Emergency button</h3>
+        <h3>Alerts and lost link</h3>
         <SimtakAlerts
+            :type='unit.type'
             v-model='unit.alerts'
             :from='unit.t'
         />
@@ -275,7 +312,7 @@ import { clock, state } from './store.ts';
 
 const FT = 3.28084, MPH = 2.23694;
 const SIDES: Record<string, string> = { friend: 'Friendly', neutral: 'Neutral', unknown: 'Unknown', hostile: 'Hostile' };
-const WHAT: Record<string, string> = { go: 'Fly to', drive: 'Drive to', circle: 'Circle around', search: 'Search an area', height: 'Climb or descend', stay: 'Stop where it is', side: 'Change side', leave: 'Leave the map' };
+const WHAT: Record<string, string> = { go: 'Fly to', drive: 'Drive to', circle: 'Circle around', search: 'Search an area', height: 'Climb or descend', heading: 'Fly a heading', stay: 'Stop where it is', side: 'Change side', leave: 'Leave the map' };
 
 const props = defineProps<{ kind: string; index: number }>();
 const unit = computed(() => props.kind === 'unit' ? build.own?.units[props.index] : undefined);
@@ -284,7 +321,7 @@ const message = computed(() => props.kind === 'message' ? build.own?.messages[pr
 const type = computed(() => typeOf(unit.value?.type ?? ''));
 // Aircraft stay aircraft: the orders of one make no sense for the other
 const types = computed(() => state.types.filter((t) => t.air === type.value?.air && t.fixed === type.value.fixed));
-const orders = computed(() => type.value?.air ? ['go', 'circle', 'search', 'height', 'stay', 'side', 'leave'] : type.value?.fixed ? ['side', 'leave'] : ['drive', 'stay', 'side', 'leave']);
+const orders = computed(() => type.value?.air ? ['go', 'circle', 'search', 'height', 'heading', 'stay', 'side', 'leave'] : type.value?.fixed ? ['side', 'leave'] : ['drive', 'stay', 'side', 'leave']);
 const box = useTemplateRef<HTMLElement>('box');
 // In the small panel on a phone it would open out of sight
 onMounted(() => { box.value?.scrollIntoView({ block: 'nearest' }); });
@@ -298,6 +335,11 @@ function number(e: Event, low: number, high: number, use: (n: number) => void): 
 function speed(e: Event, o: Order): void {
     if (!(e.target as HTMLInputElement).value) delete o.speed;
     else number(e, 2, 1500, (n) => { o.speed = n / MPH; });
+}
+function turn(e: Event, o: Order): void {
+    const way = (e.target as HTMLSelectElement).value;
+    if (way === 'left' || way === 'right') o.turn = way;
+    else delete o.turn;
 }
 function drop(i: number): void {
     unit.value?.orders.splice(i, 1);

@@ -117,7 +117,7 @@
                     ><b
                         v-for='f in row.facts'
                         :key='f'
-                        :class='{ "st-alert-text": /alert|bell|contact/i.test(f) }'
+                        :class='{ "st-alert-text": /alert|bell|contact|link/i.test(f) }'
                     >{{ f }}</b></span>
                 </button>
                 <SimtakThing
@@ -209,9 +209,9 @@ import SimtakTime from './SimtakTime.vue';
 import { AREA_NAMES, add, addMessage, ask, build, closeBuild, hint, save, saveAndPlace, toggle, typeOf } from './build.ts';
 import type { Own, OwnUnit } from './build.ts';
 import { COLORS } from './layers.ts';
-import { ALERTS, clock, feet, state } from './store.ts';
+import { clock, feet, plannedName, state } from './store.ts';
 
-const MOVING = ['go', 'drive', 'circle', 'search'];
+const MOVING = ['go', 'drive', 'circle', 'search', 'heading'];
 
 const emit = defineEmits<{ saved: [] }>();
 const body = useTemplateRef<HTMLElement>('body');
@@ -231,7 +231,7 @@ const rows = computed(() => [
     ...own.value.units.map((u, index) => ({ u, index, top: topOf(u) })).sort((a, b) => b.top - a.top).map(({ u, index }) => ({
         key: `unit ${String(index)}`, kind: 'unit', index, name: u.callsign || 'No name', color: COLORS.unit,
         about: [typeOf(u.type)?.label, u.t ? `from ${clock(u.t)}` : '', u.orders.length ? `${String(u.orders.length)} order${u.orders.length > 1 ? 's' : ''}` : 'stays there'].filter(Boolean).join(', '),
-        facts: [heightOf(u), speedOf(u), ...u.alerts.map((a) => `${ALERTS[a.kind] ?? a.kind} at ${clock(a.from)}`)].filter(Boolean),
+        facts: [heightOf(u), speedOf(u), ...u.alerts.map((a) => `${plannedName(a.kind, u.type)} at ${clock(a.from)}`)].filter(Boolean),
     })),
 ]);
 

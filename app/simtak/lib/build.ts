@@ -13,6 +13,8 @@ import type { Detail, PlannedAlert, UnitType } from './store.ts';
 export type Order = {
     t: number; do: string; lat?: number; lon?: number; radius?: number; speed?: number; straight?: boolean; alt?: number; side?: string;
     points?: number[][];
+    /** Fly this heading in degrees until the next order, turning left, right or the shortest way */
+    heading?: number; turn?: 'left' | 'right';
 };
 export type OwnUnit = { callsign: string; type: string; side: string; lat: number; lon: number; alt: number; t: number; orders: Order[]; alerts: PlannedAlert[] };
 export type OwnArea = { id: string; kind: string; label: string; lat: number; lon: number; t: number; until: number | null; radius: number; grown: number; growMs: number; urgent: boolean };
@@ -269,6 +271,7 @@ export function addOrder(n: number, what: string): void {
     if (what === 'circle') order.radius = 800;
     if (what === 'search') order.radius = 800;
     if (what === 'height') order.alt = u.alt || 500;
+    if (what === 'heading') order.heading = 0;
     if (what === 'side') order.side = 'unknown';
     u.orders.push(order);
     build.asking = '';

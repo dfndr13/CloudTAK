@@ -44,9 +44,10 @@
             </p>
         </template>
         <template v-if='plan'>
-            <h3>Emergency button</h3>
+            <h3>Alerts and lost link</h3>
             <SimtakAlerts
                 v-model='form.alerts'
+                :type='form.type'
                 :from='plan.heights[0][0]'
             />
         </template>

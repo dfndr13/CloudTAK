@@ -1,3 +1,4 @@
+import type { Order } from './orders.ts';
 import { reactive } from 'vue';
 import type { PluginAPI } from '@tak-ps/cloudtak';
 import type { Map as MLMap } from 'maplibre-gl';
@@ -17,10 +18,29 @@ export type Timeline = {
 export type Unit = {
     uid: string; callsign: string; type: string; label: string; affiliation: string; color: string; glyph: string; sidc: string;
     lat: number; lon: number; air: boolean; alt: number; altTarget: number | null; moving: boolean; course: number; speed: number; alert: string;
+    /** Lost link or contact: what it was told to do (home, hold, silent), and what it does now */
+    link: { behavior: string; phase: string; drone: boolean } | null;
+    /** The heading it was told to fly */
+    heading: number | null;
 };
 /** An emergency button pressed at `from` and let go at `to`, or never */
 export type PlannedAlert = { kind: string; from: number; to: number | null };
 export const ALERTS: Record<string, string> = { 911: '911 alert', bell: 'Ring the bell', contact: 'In contact' };
+export const isDrone = (type: string) => type.startsWith('uas_');
+/** What a unit can do when it loses link: a drone flies home on its own, anything else can only go quiet */
+export function linkKinds(type: string): Record<string, string> {
+    return isDrone(type)
+        ? { 'link-home': 'Lost link, flies home', 'link-hold': 'Lost link, holds 1 min, then home', 'link-silent': 'Lost link, goes silent' }
+        : { 'link-silent': 'Lost contact' };
+}
+/** The name of a planned alert or lost link */
+export const plannedName = (kind: string, type: string) => ALERTS[kind] ?? linkKinds(type)[kind] ?? (kind.startsWith('link-') ? 'Lost link' : kind);
+/** A lost link while it plays, in words */
+export function linkText(u: Unit): string {
+    if (!u.link) return '';
+    if (!u.link.drone) return 'Lost contact';
+    return u.link.phase === 'hold' ? 'Lost link, holding' : u.link.phase === 'home' ? 'Lost link, flying home' : u.link.phase === 'arrived' ? 'Lost link, home' : 'Lost link, silent';
+}
 export type Limits = { distance: number; height: number };
 export type Conflict = { a: string; b: string; names: string[]; from: number; to: number; now: boolean; distance: number; height: number; closest: number };
 export type Hazard = { id: string; kind: string; label: string; lat: number; lon: number; color: string; ring: number[][] };
@@ -671,6 +691,20 @@ export async function play(): Promise<void> {
 export const setSpeed = (speed: number) => act('speed', 'POST', { speed });
 /** A unit presses its emergency button, or without a kind lets it go */
 export const alert = (unit: string, kind: string | null) => act('alert', 'POST', { unit, kind });
+/** An order to a unit while it plays. What it does, or why it cannot */
+export async function order(unit: string, what: Order): Promise<{ note: string; error: string }> {
+    if (state.busy) return { note: '', error: '' };
+    state.busy = true;
+    try {
+        const { note, exercise } = await call<Answer & { note: string }>('order', 'POST', { unit, order: what });
+        show(exercise);
+        return { note, error: '' };
+    } catch (err) {
+        return { note: '', error: text(err) };
+    } finally {
+        state.busy = false;
+    }
+}
 export const pause = () => act('exercise/pause', 'POST');
 export const resume = () => act('exercise/resume', 'POST');
 export async function stop(): Promise<void> {

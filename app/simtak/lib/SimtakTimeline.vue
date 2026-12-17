@@ -93,7 +93,7 @@
                         v-for='a in alerts(lane)'
                         :key='`a${a.from}${a.kind}`'
                         class='st-alert'
-                        :class='{ planned: a.planned }'
+                        :class='{ planned: a.planned, link: a.link }'
                         :style='{ left: at(a.from), width: at(a.to - a.from) }'
                         :title='`${clock(a.from)} ${a.kind}`'
                     />
@@ -157,9 +157,10 @@ const colors = computed(() => new Map((state.exercise?.units ?? []).map((u) => [
 const conflicts = (name: string) => (state.exercise?.conflicts ?? []).filter((c) => c.names.includes(name));
 /** The alerts that were, then the ones still to come */
 const alerts = (lane: Timeline['lanes'][number]) => [
-    ...(state.exercise?.alerts ?? []).filter((a) => a.name === lane.label).map((a) => ({ from: a.from, to: a.to, kind: ALERTS[a.kind], planned: false })),
-    ...lane.alerts.filter(([from]) => from > elapsed.value).map(([from, to]) => ({ from, to, kind: 'Alert to come', planned: true })),
+    ...(state.exercise?.alerts ?? []).filter((a) => a.name === lane.label).map((a) => ({ from: a.from, to: a.to, kind: ALERTS[a.kind] ?? (a.kind === 'link-silent' && !isDroneNamed(lane.label) ? 'Lost contact' : 'Lost link'), planned: false, link: a.kind.startsWith('link-') })),
+    ...lane.alerts.filter(([from]) => from > elapsed.value).map(([from, to, link]) => ({ from, to, kind: link ? 'Lost link to come' : 'Alert to come', planned: true, link: Boolean(link) })),
 ];
+const isDroneNamed = (name: string) => (state.exercise?.units ?? []).some((u) => u.callsign === name && u.type.startsWith('uas_'));
 const list = computed(() => {
     if (!state.timeline) return [];
     return [

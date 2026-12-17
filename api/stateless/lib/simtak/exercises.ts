@@ -11,7 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { CLIMB, TYPES, WORKER_SOURCE } from './bundle.js';
 import { chosen } from './own.js';
 import type { Chosen, Played } from './own.js';
-import { applyEdits, EditError, timelineOf } from './timeline.js';
+import { applyEdits, EditError, isDrone, timelineOf } from './timeline.js';
 import type { Action, AlertKind, Edit, Timeline } from './timeline.js';
 
 export type Unit = {
@@ -22,7 +22,17 @@ export type Unit = {
     moving: boolean; course: number; speed: number;
     /** The emergency button it pressed, or nothing */
     alert: string;
+    /** Lost link or contact: what it was told to do (home, hold, silent) and what it does now */
+    link: { behavior: string; phase: string; drone: boolean } | null;
+    /** The heading it was told to fly, in degrees */
+    heading: number | null;
 };
+/** Given while it plays. Heights in feet, speed in metres a second, headings in degrees */
+export type Order =
+    | { kind: 'fly'; heading?: number; by?: number; turn?: 'left' | 'right'; speed?: number; alt?: number }
+    | { kind: 'link'; behavior: 'home' | 'hold' | 'silent' }
+    | { kind: 'restore' };
+type Answer = { id: string; note: string; error: string };
 export type Alert = { unit: string; name: string; kind: string; from: number; to: number; now: boolean };
 export type Hazard = { id: string; kind: string; label: string; lat: number; lon: number; color: string; ring: number[][] };
 export type Line = { id: string; label: string; color: string; from: number[]; to: number[] };
@@ -46,7 +56,7 @@ export type ExerciseState = Omit<Report, 'status'> & {
     error: string;
 };
 
-type Exercise = { state: ExerciseState; timeline: Timeline; worker: ChildProcess; started: number; heard: number; asked: number };
+type Exercise = { state: ExerciseState; timeline: Timeline; worker: ChildProcess; started: number; heard: number; asked: number; waiting: Map<string, (a: Answer) => void> };
 
 export const LIMITS = {
     /** Exercises running at once on this server (one per person) */
@@ -119,7 +129,7 @@ export class Exercises {
         });
         const now = Date.now();
         const exercise: Exercise = {
-            worker, timeline: timelineOf(actions, TYPES, CLIMB), started: now, heard: now, asked: now,
+            worker, timeline: timelineOf(actions, TYPES, CLIMB), started: now, heard: now, asked: now, waiting: new Map(),
             state: {
                 id: randomUUID(), scenario: scenario.id, title: scenario.title, duration: scenario.duration,
                 lat: opts.lat, lon: opts.lon, turn: opts.turn, limits: opts.limits ?? { distance: 500, height: 100 }, speed: 1, status: 'starting', error: '',
@@ -137,9 +147,13 @@ export class Exercises {
             const line = why.split('\n').find((l) => /^\w*Error\b|^FATAL/.test(l));
             this.#fail(exercise, line?.trim() || `the exercise ended unexpectedly (${signal ?? String(code)})`);
         });
-        worker.on('message', (report: Report) => {
+        worker.on('message', ({ answer, ...report }: Report & { answer?: Answer }) => {
             exercise.heard = Date.now();
             if (exercise.state.status !== 'failed') Object.assign(exercise.state, report);
+            if (answer) {
+                exercise.waiting.get(answer.id)?.(answer);
+                exercise.waiting.delete(answer.id);
+            }
         });
         this.#running.set(owner, exercise);
         worker.stdin?.end(this.#source);
@@ -183,6 +197,28 @@ export class Exercises {
         this.#tell(found, { alert: { unit, kind } });
         who.alert = kind ?? '';
         return found.state;
+    }
+
+    /** An order to a unit while it plays. Says what the unit does, or why it cannot */
+    async order(owner: string, unit: string, order: Order): Promise<{ note: string; state: ExerciseState }> {
+        const found = this.#running.get(owner);
+        if (!found) throw new ExerciseError('You have no exercise running.');
+        if (found.state.status !== 'playing' && found.state.status !== 'paused') throw new ExerciseError('The exercise is not playing.');
+        const who = found.state.units.find((u) => u.uid === unit);
+        if (!who) throw new ExerciseError('That unit is not on the map any more.');
+        if (order.kind === 'fly' && [order.heading, order.by, order.speed, order.alt].every((v) => v === undefined)) throw new ExerciseError('Say what it should do: a heading, a turn, a height or a speed.');
+        if (order.kind === 'fly' && order.by !== undefined && !order.turn) throw new ExerciseError('Say which way to turn: left or right.');
+        if (order.kind === 'fly' && !who.air) throw new ExerciseError(`${who.callsign} is on the ground. Headings and heights are for aircraft.`);
+        if (order.kind === 'link' && order.behavior !== 'silent' && !isDrone(who.type)) throw new ExerciseError(`${who.callsign} is not a drone, so it can only lose contact.`);
+        const id = randomUUID();
+        const answer = await new Promise<Answer | null>((resolve) => {
+            const timer = setTimeout(() => { found.waiting.delete(id); resolve(null); }, 3000);
+            found.waiting.set(id, (a) => { clearTimeout(timer); resolve(a); });
+            this.#tell(found, { order: { id, unit, ...order } });
+        });
+        if (!answer) throw new ExerciseError('The exercise did not answer. Try again.');
+        if (answer.error) throw new ExerciseError(answer.error);
+        return { note: answer.note, state: found.state };
     }
 
     stop(owner: string): void {

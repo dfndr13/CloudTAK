@@ -104,7 +104,8 @@
 .simtak .st-facts { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-left: auto; padding-left: 8px; text-align: right; }
 .simtak .st-facts b { font-weight: 600; font-size: .86rem; white-space: nowrap; }
 .simtak .st-facts b + b { font-weight: 400; color: var(--st-muted); font-size: .8rem; }
-.simtak .st-facts .st-alert-text { color: #ff8a80; }
+.simtak .st-facts .st-alert-text { color: #ff8a80; white-space: normal; }
+.simtak .st-pick .st-facts { flex: 0 1 auto; max-width: 55%; }
 .simtak .st-row small { display: block; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .simtak .st-row .st-edit button { justify-content: center; text-align: center; font-weight: 600; }
 .simtak .st-row .st-edit button[type='submit'] { background: var(--st-accent); color: #fff; }
@@ -143,8 +144,17 @@
 .simtak .st-kinds { flex: 1 0 100%; display: flex; gap: 6px; }
 .simtak .st-kinds button { flex: 1; min-height: 38px; padding: 0 6px; font-size: .82rem; background: #b23c2f; }
 .simtak .st-on { display: block; color: #ff8a7d; font-size: .82rem; }
+.simtak .st-link { color: #ffc46b; }
+.simtak .st-orderbox { flex: 1 0 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px 0 4px; }
+.simtak .st-orderbox p { margin: 0; font-size: .8rem; }
+.simtak .st-orderbox .st-kinds { flex-wrap: wrap; align-items: center; }
+.simtak .st-orderbox .st-kinds > span { flex: 1 0 100%; font-size: .8rem; }
+.simtak .st-orderbox .st-kinds button { background: var(--st-line); color: var(--st-text); min-width: 28%; white-space: normal; line-height: 1.2; }
+.simtak .st-orderbox input[type='text'] { flex: 1; min-width: 0; font-size: 16px; }
 .simtak .st-alert { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: 2px; background: #ff3b3b; border: 1px solid #fff; }
 .simtak .st-alert.planned { background: transparent; border: 1px dashed #ff8a7d; }
+.simtak .st-alert.link { background: #e0a030; }
+.simtak .st-alert.link.planned { background: transparent; border-color: #ffc46b; }
 .simtak-bar .st-feed.st-red { border-color: #e5584a; background: #3a1d1b; }
 
 /* Aircraft too close together */

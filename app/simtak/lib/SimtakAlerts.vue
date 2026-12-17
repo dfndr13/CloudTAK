@@ -9,12 +9,22 @@
                 v-model='a.kind'
                 aria-label='Kind of alert'
             >
-                <option
-                    v-for='(name, kind) in ALERTS'
-                    :key='kind'
-                    :value='String(kind)'
-                    v-text='name'
-                />
+                <optgroup label='Emergency button'>
+                    <option
+                        v-for='(name, kind) in ALERTS'
+                        :key='kind'
+                        :value='String(kind)'
+                        v-text='name'
+                    />
+                </optgroup>
+                <optgroup :label='isDrone(props.type) ? "Lost link" : "Lost contact"'>
+                    <option
+                        v-for='(name, kind) in linkKinds(props.type)'
+                        :key='kind'
+                        :value='String(kind)'
+                        v-text='name'
+                    />
+                </optgroup>
             </select>
             <button
                 type='button'
@@ -36,18 +46,24 @@
             class='st-second'
             @click='add'
         >
-            Add a 911 alert
+            Add an alert or lost link
         </button>
+        <p
+            v-if='alerts.some((a) => a.kind.startsWith("link-"))'
+            class='st-muted'
+        >
+            With lost link it sends nothing{{ isDrone(props.type) ? ' and cannot be steered' : '' }} until the end time, or the end of the scenario.
+        </p>
     </div>
 </template>
 
 <script setup lang='ts'>
 import { IconX } from '@tabler/icons-vue';
 import SimtakTime from './SimtakTime.vue';
-import { ALERTS } from './store.ts';
+import { ALERTS, isDrone, linkKinds } from './store.ts';
 import type { PlannedAlert } from './store.ts';
 
-const props = defineProps<{ from: number }>();
+const props = defineProps<{ from: number; type: string }>();
 const alerts = defineModel<PlannedAlert[]>({ required: true });
 
 function add(): void {

@@ -89,7 +89,7 @@ export class SimtakLayers {
         const points = [
             ...ex.hazards.map((h) => feature(point(h.lat, h.lon), { label: h.label, color: h.color, order: 2 })),
             ...ex.units.map((u) => feature(point(u.lat, u.lon), {
-                label: `${u.alert ? `${ALERT_TAGS[u.alert] ?? 'ALERT'} · ` : ''}${u.callsign}${u.air && u.alt > 0 ? ` · ${u.alt.toLocaleString()} ft` : ''}`,
+                label: `${u.alert ? `${ALERT_TAGS[u.alert] ?? 'ALERT'} · ` : ''}${u.link ? `${u.link.drone ? 'LOST LINK' : 'LOST CONTACT'} · ` : ''}${u.callsign}${u.air && u.alt > 0 ? ` · ${u.alt.toLocaleString()} ft` : ''}`,
                 color: close.has(u.uid) || u.alert ? '#ff3b3b' : u.color, close: close.has(u.uid) || Boolean(u.alert), order: close.has(u.uid) || u.alert ? 0 : 1,
                 icon: u.glyph ? this.badge(u.glyph, u.color) : `2525D:${u.sidc}`,
             })),
