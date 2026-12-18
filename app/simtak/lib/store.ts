@@ -46,6 +46,8 @@ export type Conflict = { a: string; b: string; names: string[]; from: number; to
 export type Hazard = { id: string; kind: string; label: string; lat: number; lon: number; color: string; ring: number[][] };
 export type Line = { id: string; label: string; color: string; from: number[]; to: number[] };
 export type Exercise = {
+    /** The channel it is sent to, or nothing in a dry run */
+    live: { channel: string; sent: number; error: string } | null;
     id: string; scenario: string; title: string; status: string; error: string;
     lat: number; lon: number; turn: number; elapsed: number; duration: number; messages: number;
     /** Where a jump is going while it runs */
@@ -684,12 +686,30 @@ export function heightText(u: Unit): string {
     return u.moving ? 'At ground level' : 'On the ground';
 }
 
+/** Sending the next exercise to a training channel. Off again for the one after */
+export const live = reactive({ on: false, loading: false, error: '', channels: [] as string[], channel: '', typed: '' });
+export async function loadChannels(): Promise<void> {
+    if (live.loading) return;
+    Object.assign(live, { loading: true, error: '', typed: '' });
+    try {
+        live.channels = (await call<{ channels: string[] }>('channels')).channels;
+        if (!live.channels.includes(live.channel)) live.channel = live.channels[0] ?? '';
+    } catch (err) {
+        live.error = `Your channels could not be looked up: ${text(err)}`;
+    } finally {
+        live.loading = false;
+    }
+}
+/** Only me, or a channel that was confirmed */
+export const liveReady = () => !live.on || (!live.loading && !live.error && live.channel !== '' && live.typed.trim() === live.channel);
+
 export async function play(): Promise<void> {
-    if (!state.place || !state.picked) return;
+    if (!state.place || !state.picked || !liveReady()) return;
     cancelPlacing();
     endAdjusting();
     const moves = asMoves();
-    await act('exercise', 'POST', { ...choice(), lat: state.place.lat, lon: state.place.lon, turn: state.turn, moves, edits: Object.values(state.edits), limits: state.limits });
+    await act('exercise', 'POST', { ...choice(), lat: state.place.lat, lon: state.place.lon, turn: state.turn, moves, edits: Object.values(state.edits), limits: state.limits, ...(live.on ? { live: { channel: live.channel, confirm: live.typed.trim() } } : {}) });
+    if (state.exercise) Object.assign(live, { on: false, typed: '' });
     if (!state.exercise && state.step === 4) startAdjusting();      // it did not start
 }
 export const setSpeed = (speed: number) => act('speed', 'POST', { speed });

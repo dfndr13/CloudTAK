@@ -8,6 +8,12 @@
                 <span>SimTAK</span>{{ ex ? short(ex.title) : 'Training' }}
             </h1>
             <span
+                v-if='ex?.live'
+                class='st-badge st-on'
+                :title='`Everyone in ${ex.live.channel} sees this exercise`'
+            >LIVE</span>
+            <span
+                v-else
                 class='st-badge'
                 title='Only you see this exercise. Nothing is sent to TAK.'
             >DRY RUN</span>
@@ -41,6 +47,12 @@
                 </button>
             </div>
             <template v-else>
+                <div
+                    v-if='ex.live?.error'
+                    class='st-error'
+                    role='alert'
+                    v-text='ex.live.error'
+                />
                 <div class='st-play'>
                     <button
                         v-if='ex.status === "paused"'
@@ -338,7 +350,16 @@
                             Heights are above the ground. For training only, not for separating real aircraft. Aircraft at ground level are not checked.
                         </p>
                     </template>
-                    <p class='st-muted mt-auto'>
+                    <p
+                        v-if='ex.live'
+                        class='st-muted mt-auto'
+                    >
+                        Everyone in {{ ex.live.channel }} sees this. {{ ex.live.sent.toLocaleString() }} updates sent. Messages, lines and 911 alerts stay on your screen. Stop removes everything.
+                    </p>
+                    <p
+                        v-else
+                        class='st-muted mt-auto'
+                    >
                         Only you see this. {{ ex.messages.toLocaleString() }} updates would have gone to TAK.
                     </p>
                 </div>
@@ -374,7 +395,7 @@
                 />
                 <template v-if='state.step === 1'>
                     <p class='st-muted'>
-                        What kind of exercise? Pick one, then put it anywhere on the map. Only you see it, and nothing is sent to TAK.
+                        What kind of exercise? Pick one, then put it anywhere on the map. Only you see it, unless you choose a training channel before you press Play.
                     </p>
                     <div class='st-segmented flex-shrink-0'>
                         <button
@@ -523,9 +544,10 @@
                     <p class='st-muted'>
                         Something in an odd place, like water in a field? Press Next to move it.
                     </p>
+                    <SimtakLive />
                     <button
                         type='button'
-                        :disabled='state.busy'
+                        :disabled='state.busy || !liveReady()'
                         @click='play'
                     >
                         <IconPlayerPlayFilled :size='16' /> Just go with it
@@ -650,6 +672,7 @@
                         </div>
                     </div>
                 </template>
+                <SimtakLive v-if='state.step === 4' />
                 <p
                     v-if='state.version && state.step === 1'
                     class='st-muted'
@@ -684,7 +707,7 @@
                 <button
                     v-else
                     type='button'
-                    :disabled='!state.picked || !state.place || state.busy'
+                    :disabled='!state.picked || !state.place || state.busy || !liveReady()'
                     @click='play'
                 >
                     <IconPlayerPlayFilled :size='16' /> Play
@@ -700,11 +723,12 @@ import { useRouter } from 'vue-router';
 import { IconAlertTriangle, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
 import SimtakBuild from './SimtakBuild.vue';
 import SimtakEdit from './SimtakEdit.vue';
+import SimtakLive from './SimtakLive.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
 import { build, choose as chooseMine, download, editChosen, editMine, loadMine, openFile, remove, startNew } from './build.ts';
 import { EXAMPLES, parseOrder } from './orders.ts';
 import type { Order } from './orders.ts';
-import { ALERTS, alert, choose, linkKinds, linkText, order, clock, feet, findSpots, goTo, heightText, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setSpeed, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
+import { ALERTS, alert, choose, linkKinds, linkText, order, clock, feet, findSpots, goTo, heightText, liveReady, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setSpeed, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
 import { COLORS, MIDDLE } from './layers.ts';
 import { wide } from './wide.ts';

@@ -4,11 +4,14 @@
  * --max-old-space-size overrides a thread's limit). If an exercise crashes, runs out of memory or hangs,
  * that exercise stops with a message and CloudTAK carries on.
  *
- * Dry run: nothing in this plugin can send to a TAK Server.
+ * Dry run unless it is started with a channel to send to (live.ts).
  */
 import { randomUUID } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { CLIMB, TYPES, WORKER_SOURCE } from './bundle.js';
+import { Ground } from './ground.js';
+import { Live } from './live.js';
+import type { LiveState, Send } from './live.js';
 import { chosen } from './own.js';
 import type { Chosen, Played } from './own.js';
 import { applyEdits, EditError, isDrone, timelineOf } from './timeline.js';
@@ -16,6 +19,8 @@ import type { Action, AlertKind, Edit, Timeline } from './timeline.js';
 
 export type Unit = {
     uid: string; callsign: string; type: string; label: string; affiliation: string; color: string; glyph: string; sidc: string;
+    /** What TAK calls it, like a-f-A-M-H */
+    cot: string;
     lat: number; lon: number; air: boolean; alt: number;
     /** Climbing or descending to this height */
     altTarget: number | null;
@@ -54,10 +59,14 @@ export type ExerciseState = Omit<Report, 'status'> & {
     status: 'starting' | 'playing' | 'paused' | 'finished' | 'failed';
     /** Why it failed */
     error: string;
+    /** The channel it is sent to, or nothing in a dry run */
+    live: LiveState | null;
 };
 
 type StartOpts = Chosen & { lat: number; lon: number; turn: number; moves?: Move[]; limits?: Limits; edits?: Edit[] };
-type Exercise = { state: ExerciseState; timeline: Timeline; worker: ChildProcess; started: number; heard: number; asked: number; waiting: Map<string, (a: Answer) => void>; opts: StartOpts; jump: number | null };
+/** Send it to this channel */
+export type Channel = { channel: string; send: Send; allowed: () => Promise<boolean> };
+type Exercise = { live: Live | null; state: ExerciseState; timeline: Timeline; worker: ChildProcess; started: number; heard: number; asked: number; waiting: Map<string, (a: Answer) => void>; opts: StartOpts; jump: number | null };
 
 export const LIMITS = {
     /** Exercises running at once on this server (one per person) */
@@ -96,8 +105,10 @@ export class Exercises {
     #running = new Map<string, Exercise>();
     #source: string;
     #timer: NodeJS.Timeout;
+    #ground: Pick<Ground, 'hae' | 'ready'>;
 
-    constructor(opts: { source?: string; checkMs?: number } = {}) {
+    constructor(opts: { source?: string; checkMs?: number; ground?: Pick<Ground, 'hae' | 'ready'> } = {}) {
+        this.#ground = opts.ground ?? new Ground();
         this.#source = opts.source ?? WORKER_SOURCE;
         this.#timer = setInterval(() => { this.#check(); }, opts.checkMs ?? 5000);
         this.#timer.unref();
@@ -119,16 +130,16 @@ export class Exercises {
         return this.#running.get(owner)?.timeline ?? null;
     }
 
-    start(owner: string, opts: StartOpts): ExerciseState {
+    start(owner: string, opts: StartOpts, to?: Channel): ExerciseState {
         const built = edited(opts, opts.edits ?? []);
         const mine = this.#running.get(owner);
         if (mine && mine.state.status !== 'failed') throw new ExerciseError('You already have an exercise running. Stop it first.');
         if (this.#active().length >= LIMITS.exercises) throw new ExerciseError(`This server already runs ${LIMITS.exercises} exercises. Try again when one has stopped.`);
-        return this.#launch(owner, opts, undefined, built).state;
+        return this.#launch(owner, opts, undefined, built, to).state;
     }
 
     /** A new process for this exercise; given the one before, it keeps its id, speed and spacing */
-    #launch(owner: string, opts: StartOpts, before?: Exercise, built = edited(opts, opts.edits ?? [])): Exercise {
+    #launch(owner: string, opts: StartOpts, before?: Exercise, built = edited(opts, opts.edits ?? []), to?: Channel): Exercise {
         const { scenario, actions } = built;
 
         const worker = spawn(process.execPath, [`--max-old-space-size=${LIMITS.memoryMb}`, '--input-type=module', '-'], {
@@ -136,13 +147,15 @@ export class Exercises {
             // Only the settings it needs: never CloudTAK's own secrets
             env: Object.fromEntries(['SIM_ROUTE_DRIVING_URL', 'SIM_ROUTE_WALKING_URL'].flatMap((k) => process.env[k] ? [[k, process.env[k]]] : [])),
         });
-        const now = Date.now();
+        const now = Date.now(), name = before?.state.id ?? randomUUID();
+        // Going back in time is a new process, but the same exercise on the trainees' maps
+        const live = before?.live ?? (to ? new Live({ exercise: name, ...to, ground: this.#ground }) : null);
         const exercise: Exercise = {
-            worker, timeline: timelineOf(actions, TYPES, CLIMB), started: before?.started ?? now, heard: now, asked: now, waiting: new Map(), opts, jump: null,
+            live, worker, timeline: timelineOf(actions, TYPES, CLIMB), started: before?.started ?? now, heard: now, asked: now, waiting: new Map(), opts, jump: null,
             state: {
-                id: before?.state.id ?? randomUUID(), scenario: scenario.id, title: scenario.title, duration: scenario.duration,
+                id: name, scenario: scenario.id, title: scenario.title, duration: scenario.duration,
                 lat: opts.lat, lon: opts.lon, turn: opts.turn, limits: before?.state.limits ?? opts.limits ?? { distance: 500, height: 100 }, speed: before?.state.speed ?? 1, status: 'starting', error: '',
-                elapsed: 0, jumping: null, messages: 0, units: [], hazards: [], lines: [], comms: [], alerts: [], conflicts: [],
+                elapsed: 0, jumping: null, messages: 0, units: [], hazards: [], lines: [], comms: [], alerts: [], conflicts: [], live: live?.state ?? null,
             },
         };
         // Every error is listened for: one nobody listens for would stop CloudTAK.
@@ -159,6 +172,7 @@ export class Exercises {
         worker.on('message', ({ answer, ...report }: Report & { answer?: Answer }) => {
             exercise.heard = Date.now();
             if (exercise.state.status !== 'failed') Object.assign(exercise.state, report, exercise.jump === null ? {} : { jumping: exercise.jump });
+            if (this.#running.get(owner) === exercise) live?.update(exercise.state);
             if (answer) {
                 exercise.waiting.get(answer.id)?.(answer);
                 exercise.waiting.delete(answer.id);
@@ -263,6 +277,7 @@ export class Exercises {
         if (!found) return;
         this.#running.delete(owner);
         found.worker.kill('SIGKILL');
+        void found.live?.end();
         Exercises.#letGo(found);
     }
 
@@ -299,6 +314,7 @@ export class Exercises {
             units: [], hazards: [], lines: [],
         });
         exercise.worker.kill('SIGKILL');
+        void exercise.live?.end();
         Exercises.#letGo(exercise);
     }
 

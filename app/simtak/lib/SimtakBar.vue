@@ -39,7 +39,12 @@
             >
                 <IconPlayerPauseFilled :size='18' />
             </button>
-            <span class='st-badge'>DRY RUN</span>
+            <span
+                class='st-badge'
+                :class='{ "st-on": ex.live }'
+                :title='ex.live ? ex.live.error || `Everyone in ${ex.live.channel} sees this` : "Only you see this"'
+                v-text='ex.live ? ex.live.error ? "NOT SENDING" : `LIVE: ${ex.live.channel}` : "DRY RUN"'
+            />
             <span class='st-clock'>{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : clock(ex.elapsed) }} / {{ clock(ex.duration) }}</span>
             <select
                 v-if='wide'

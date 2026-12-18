@@ -2474,6 +2474,11 @@
         "query": false,
         "res": true
     },
+    "GET /simtak/channels": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
     "GET /simtak/exercise": {
         "body": false,
         "query": false,

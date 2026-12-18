@@ -225,7 +225,7 @@
                 <div class='small text-secondary mt-2'>
                     Sit Rep for CloudTAK v{{ VERSION }}. For planning only: confirm anything critical with the agency.
                     Data: Sit Rep catalogs (TAKWERX) and public agencies. Each section shows its source.
-                    Independent plugin, inspired by takwerx's Sit Rep for ATAK; Sit Rep catalog data is used with TAKWERX's permission.
+                    Made in collaboration with TAKWERX, based on the idea of their Sit Rep for ATAK.
                 </div>
             </div>
         </template>

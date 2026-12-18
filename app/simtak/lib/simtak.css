@@ -37,6 +37,9 @@
 .simtak button:focus-visible, .simtak input:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
 
 .simtak .st-badge { background: var(--st-warn); color: #111; font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.simtak .st-badge.st-on { background: var(--st-stop); color: #fff; }
+.simtak .st-live { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--st-line); }
+.simtak .st-live .st-select { display: block; width: 100%; margin-top: 6px; }
 .simtak .st-count { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--st-line); font-size: .75rem; }
 .simtak .st-clock { font-variant-numeric: tabular-nums; color: var(--st-muted); white-space: nowrap; }
 .simtak .st-error { padding: 8px 10px; border-radius: 8px; border-left: 4px solid var(--st-stop); background: var(--st-raised); font-size: .9rem; }

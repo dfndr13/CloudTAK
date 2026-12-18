@@ -1,7 +1,7 @@
 /**
  * Sit Rep for CloudTAK - report engine
  *
- * An independent CloudTAK plugin inspired by takwerx's Sit Rep for ATAK.
+ * Made in collaboration with TAKWERX, based on the idea of their Sit Rep for ATAK.
  * Public agency services, plus the Sit Rep catalogs TAKWERX publishes, used
  * with their permission (see "Sit Rep catalogs" below).
  *

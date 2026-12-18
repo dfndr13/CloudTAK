@@ -5,7 +5,7 @@
  * The report is built on the CloudTAK server (api/stateless/routes/plugin-area-report.ts).
  * Nothing is saved as a map item or sent to TAK Server.
  *
- * An independent CloudTAK plugin inspired by takwerx's Sit Rep for ATAK.
+ * Made in collaboration with TAKWERX, based on the idea of their Sit Rep for ATAK.
  * Data from the Sit Rep catalogs is used with TAKWERX's permission.
  */
 import type { App } from 'vue';

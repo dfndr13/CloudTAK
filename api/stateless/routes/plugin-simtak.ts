@@ -1,10 +1,11 @@
 /**
- * SimTAK for CloudTAK - server routes. Dry run: nothing is sent to a TAK Server.
- * An exercise belongs to the person who started it, and only they can see it.
+ * SimTAK for CloudTAK - server routes. A dry run unless it is started with a training channel:
+ * then it is sent there as the person who started it, and only they control it.
  *
  * - GET    /simtak/scenarios              The ready-made scenarios
  * - GET    /simtak/scenarios/:scenario    Where things start and what happens when
  * - POST   /simtak/staging               Places for units to start from
+ * - GET    /simtak/channels              Training channels I can send to
  * - GET    /simtak/exercise               My exercise and everything on its map
  * - POST   /simtak/exercise               Start one
  * - POST   /simtak/exercise/:command      pause or resume
@@ -20,11 +21,14 @@
 import { Type } from '@sinclair/typebox';
 import Schema from '@openaddresses/batch-schema';
 import Err from '@openaddresses/batch-error';
+import { CoTParser, ForceDelete } from '@tak-ps/node-cot';
 import Auth from '../../common/auth.js';
+import TAKServerControl from '../../common/control/takserver.js';
 import type ConfigStateless from '../config.js';
 import { SCENARIOS, TYPES, VERSION } from '../lib/simtak/bundle.js';
 import { Exercises, ExerciseError, edited, told } from '../lib/simtak/exercises.js';
-import type { Order } from '../lib/simtak/exercises.js';
+import type { Channel, Order } from '../lib/simtak/exercises.js';
+import { isTraining } from '../lib/simtak/live.js';
 import { asOwn, chosen, detail, ownScenario } from '../lib/simtak/own.js';
 import { Staging } from '../lib/simtak/staging.js';
 
@@ -183,6 +187,11 @@ const ExerciseStateJson = Type.Object({
         title: Type.String(),
         status: Type.String(),
         error: Type.String(),
+        live: Type.Union([Type.Null(), Type.Object({
+            channel: Type.String(),
+            sent: Type.Integer({ description: 'Updates sent to the channel' }),
+            error: Type.String(),
+        })], { description: 'The TAK channel it is sent to, or nothing in a dry run' }),
         lat: Type.Number(),
         lon: Type.Number(),
         turn: Type.Number(),
@@ -220,6 +229,7 @@ const ExerciseStateJson = Type.Object({
             color: Type.String(),
             glyph: Type.String(),
             sidc: Type.String(),
+            cot: Type.String({ description: 'The CoT type' }),
             lat: Type.Number(),
             lon: Type.Number(),
             air: Type.Boolean(),
@@ -259,6 +269,29 @@ const ExerciseStateJson = Type.Object({
 const ExerciseJson = Type.Object({
     exercise: Type.Union([Type.Null(), ExerciseStateJson]),
 });
+
+/** The channels this person is in, may send to and has switched on, as TAK Server sees it now */
+async function trainingChannels(config: ConfigStateless, email: string): Promise<string[]> {
+    const api = await new TAKServerControl(config).asUser(email);
+    const groups = (await api.Group.list({ useCache: true })).data;
+    return [...new Set(groups.filter((g) => g.active && g.direction === 'IN' && isTraining(g.name)).map((g) => g.name))].sort();
+}
+
+function sendTo(config: ConfigStateless, email: string, channel: string): Channel {
+    return {
+        channel,
+        allowed: async () => (await trainingChannels(config, email)).includes(channel),
+        send: async (show, remove) => {
+            const cots = [
+                ...await Promise.all(show.map((f) => CoTParser.from_geojson(f as Parameters<typeof CoTParser.from_geojson>[0]))),
+                ...remove.map((id) => new ForceDelete(id)),
+            ];
+            // TAK Server gives it to this channel only, and refuses it if the person is not in there
+            for (const cot of cots) cot.addDest({ group: channel });
+            await config.hub.submitCots({ connection: email, cots, ensureProfile: true, confirm: true });
+        },
+    };
+}
 
 function forPerson(err: unknown): unknown {
     return err instanceof ExerciseError ? new Err(400, null, err.message) : err;
@@ -375,6 +408,20 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         }
     });
 
+    await schema.get('/simtak/channels', {
+        name: 'SimTAK Channels',
+        group: 'SimTAK',
+        description: 'The training channels this person is in and has switched on: an exercise can be sent to one of them',
+        res: Type.Object({ channels: Type.Array(Type.String()) }),
+    }, async (req, res) => {
+        try {
+            const user = await Auth.as_user(config, req);
+            res.json({ channels: await trainingChannels(config, user.email) });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
     await schema.get('/simtak/exercise', {
         name: 'SimTAK Exercise',
         group: 'SimTAK',
@@ -392,7 +439,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/exercise', {
         name: 'Start SimTAK Exercise',
         group: 'SimTAK',
-        description: 'Start a scenario at a place. Dry run: nothing is sent to a TAK Server',
+        description: 'Start a scenario at a place. Without a channel it is a dry run: nothing is sent to a TAK Server',
         body: Type.Object({
             ...ChoiceJson,
             lat: Type.Number({ minimum: -80, maximum: 80 }),
@@ -401,12 +448,21 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             moves: MovesJson,
             edits: EditsJson,
             limits: LimitsJson,
+            live: Type.Optional(Type.Object({
+                channel: Type.String({ minLength: 1, maxLength: 200 }),
+                confirm: Type.String({ maxLength: 200, description: 'The name of the channel again, typed by the person' }),
+            }, { description: 'Send it to this training channel' })),
         }),
         res: ExerciseJson,
     }, async (req, res) => {
         try {
             const user = await Auth.as_user(config, req);
-            res.json({ exercise: exercises.start(user.email, req.body) });
+            const { live, ...opts } = req.body;
+            if (live) {
+                if (live.confirm !== live.channel) throw new ExerciseError(`Type ${live.channel} to confirm.`);
+                if (!(await trainingChannels(config, user.email)).includes(live.channel)) throw new ExerciseError(`${live.channel} is not a training channel you are in and have switched on.`);
+            }
+            res.json({ exercise: exercises.start(user.email, opts, live && sendTo(config, user.email, live.channel)) });
         } catch (err) {
             Err.respond(forPerson(err), res);
         }
@@ -474,7 +530,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/alert', {
         name: 'SimTAK Alert',
         group: 'SimTAK',
-        description: 'A simulated unit presses its emergency button, or without a kind lets it go. Dry run: nothing is sent to a TAK Server',
+        description: 'A simulated unit presses its emergency button, or without a kind lets it go. Not sent to a TAK Server',
         body: Type.Object({ unit: Type.String({ maxLength: 100 }), kind: Type.Union([Type.Null(), AlertKindJson]) }),
         res: ExerciseJson,
     }, async (req, res) => {

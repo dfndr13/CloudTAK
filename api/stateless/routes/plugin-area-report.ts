@@ -1,7 +1,7 @@
 /**
  * Sit Rep for CloudTAK - server routes
  *
- * An independent CloudTAK plugin inspired by takwerx's Sit Rep for ATAK.
+ * Made in collaboration with TAKWERX, based on the idea of their Sit Rep for ATAK.
  * Data from the Sit Rep catalogs is used with TAKWERX's permission.
  *
  * - GET  /area-report/search?q=Salina   Counties and cities by name (logged-in users)
