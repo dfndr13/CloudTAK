@@ -2,9 +2,15 @@
 
 A read-only situation report for any area in the United States, inside CloudTAK, from public agency data and the Sit Rep catalogs.
 
-Independent plugin, inspired by takwerx's Sit Rep for ATAK. Data from the Sit Rep catalogs is used with TAKWERX's permission.
+> An independent CloudTAK plugin, inspired by takwerx's [Sit Rep](https://github.com/takwerx/sit-rep) for ATAK.
+>
+> **Much of the data comes through TAKWERX.** Evacuation zones, road incidents, hospitals, airspace, power lines and more are read from the Sit Rep catalogs that TAKWERX publishes, used with their permission. Some of it goes through their relay. Thank you.
+>
+> **The plugin itself is not made or supported by TAKWERX.** Please report problems here, not to TAKWERX.
+>
+> The data belongs to the agencies and projects named in each section of the report.
 
-**In development.** The report, the CloudTAK panel and the installer are built.
+**Minimum CloudTAK: v14.17.0**. No upper limit.
 
 ## Using it
 
@@ -18,7 +24,7 @@ The outline, the drawing, the places and the lines (power lines, airspace, evacu
 |---|---|
 | Jurisdiction | US Census Bureau |
 | Weather alerts, weather and daylight | National Weather Service |
-| Evacuation zones | Genasys Protect and county or state agencies, through the Sit Rep catalogs |
+| Evacuation zones | Genasys Protect, Cal OES, CAL FIRE, Oregon OEM and county or state agencies (named with the zones), through the Sit Rep catalogs |
 | Road incidents | Each state's traveler information system (the state agency is named with each incident), through the Sit Rep catalogs |
 | Calls for service | The agency's own public call feed, listed in the Sit Rep catalogs (a few cities) |
 | Flight restrictions | FAA |
@@ -51,23 +57,63 @@ TAKWERX publishes the catalogs behind Sit Rep and lets this plugin use them. The
 - It fetches only while someone makes a report, never ahead of time, and only from the CloudTAK server. The browser never sees the catalog addresses.
 - It checks each catalog at most once a day, asking with the catalog's ETag, and takes addresses from the catalogs.
 - If a catalog's layout is not what this version expects, that section says "Not available" and the rest of the report still works.
-- A city's call feed is read from the agency itself, at most every 5 minutes, and only when a report covers that city.
+- A city's call feed is read from the agency itself, at most every 5 minutes even if it failed, and only when a report covers that city.
 - Each section shows the original source of its data and any terms the catalog gives, and the panel shows "Data: Sit Rep catalogs (TAKWERX)".
 
 The catalog addresses are for this plugin. Please do not use them as a public API for other apps. Report data problems as an issue on this repository, and they will be passed on.
 
 ## Install
 
-Needs CloudTAK v14.17.0 or later.
+You need shell access to the CloudTAK server. Replace `/path/to/CloudTAK` with your CloudTAK folder.
 
 ```bash
-bash install.sh /path/to/CloudTAK
+git clone https://github.com/dfndr13/cloudtak-plugin-area-report.git
+bash cloudtak-plugin-area-report/install.sh /path/to/CloudTAK
 cd /path/to/CloudTAK && docker compose up -d --build api
 ```
 
-Before updating CloudTAK with `git pull`, run `bash install.sh --revert /path/to/CloudTAK`, then install again afterwards. To uninstall, run `bash install.sh --remove /path/to/CloudTAK` and rebuild.
+The last step rebuilds CloudTAK. Reload CloudTAK in the browser afterwards, and **Sit Rep** is in the menu.
+
+- **Update Sit Rep:** run `git pull` in the plugin folder, then the last two commands again.
+- **Update CloudTAK:** before `git pull` in CloudTAK, run `bash install.sh --revert /path/to/CloudTAK` from the plugin folder. Afterwards, install again.
+- **Uninstall:** run `bash install.sh --remove /path/to/CloudTAK` from the plugin folder, then rebuild.
 
 The CloudTAK server needs outbound HTTPS to the sources above. No API keys are needed.
+
+## TAK Portal Marketplace
+
+### Configuration required
+
+No additional configuration required. The browser only talks to CloudTAK, so there is nothing to add to the Content-Security-Policy or the Plugin Proxy.
+
+### Catalog entry
+
+```json
+{
+  "id": "area-report",
+  "name": "Sit Rep",
+  "description": "A read-only situation report for any US area from public agency data and the TAKWERX Sit Rep catalogs.",
+  "repo": "https://github.com/dfndr13/cloudtak-plugin-area-report.git",
+  "ref": "main",
+  "added": "2026-12-18",
+  "maintainer": "dfndr13",
+  "web": { "source": "plugin", "dest": "area-report" },
+  "routes": { "source": "server" },
+  "exclude": ["**/*.md"],
+  "detectAliases": ["cloudtak-plugin-area-report"],
+  "detect": ["api/web/plugins/area-report/index.ts", "app/plugins/area-report/index.ts"]
+}
+```
+
+TAK Portal reads the version and the minimum CloudTAK version from `package.json`, and installs with `install.sh`.
+
+## What it uses from CloudTAK
+
+No CloudTAK file is imported by the browser part, only the plugin API and packages CloudTAK already ships. These are worth checking after a big CloudTAK update:
+
+- `plugin/lib/vendor/MenuTemplate.vue` is a copy of CloudTAK's menu frame.
+- `plugin/lib/host.ts` reads the login token from where CloudTAK keeps it.
+- The server part imports `common/auth.ts` and `stateless/config.ts`.
 
 ## Files
 
@@ -76,7 +122,17 @@ The CloudTAK server needs outbound HTTPS to the sources above. No API keys are n
 - `server/plugin-area-report.ts`: the CloudTAK routes. Goes in `api/stateless/routes/`.
 - `scripts/try.mjs`: prints a report without CloudTAK: `node scripts/try.mjs Salina KS city` (Node 24 or later).
 - `scripts/check.mjs`: checks the report engine against the live sources.
+- `scripts/versions.sh`: checks that the version and the minimum CloudTAK version are the same everywhere.
+
+## Credits
+
+- **[TAKWERX](https://github.com/takwerx)**: the idea, from [Sit Rep](https://github.com/takwerx/sit-rep) for ATAK, and the Sit Rep catalogs and relay behind many sections.
+- **Genasys Protect**, and the county and state agencies that publish evacuation zones.
+- **OpenStreetMap contributors**: power lines, under the [Open Database License](https://www.openstreetmap.org/copyright).
+- **[Overture Maps Foundation](https://overturemaps.org)**: supplies and services, and the power line data set.
+- **[CloudTAK](https://github.com/dfpc-coe/CloudTAK)**: the menu frame (`plugin/lib/vendor/MenuTemplate.vue`) is copied from it, under AGPL-3.0.
+- Every public agency listed under [What a report covers](#what-a-report-covers).
 
 ## License
 
-AGPL-3.0
+AGPL-3.0, like CloudTAK. See [LICENSE](LICENSE).

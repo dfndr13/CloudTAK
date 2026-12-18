@@ -703,13 +703,16 @@ const MAX_SHAPES = 3000;
 /** Points in all power lines together: the report goes to phones too */
 const MAX_LINE_POINTS = 6000;
 
-type Kept = { at: number; etag: string; modified: string; data: unknown };
+type Kept = { url: string; at: number; etag: string; modified: string; data: unknown };
 const kept = new Map<string, Kept>();
 const fetching = new Map<string, Promise<unknown>>();
+/** When a source with a `wait` last failed */
+const failed = new Map<string, number>();
 
 /** For the checks: start again as if nothing had been fetched */
 export function forgetKept(): void {
     kept.clear();
+    failed.clear();
 }
 
 /** Only plain https addresses with a name: a changed catalog can't point this server at itself */
@@ -728,24 +731,30 @@ function safeUrl(u: unknown, base?: string): string {
  * Fetch JSON (or gzipped JSON) and keep it. Within `fresh` the kept copy is used
  * without asking; after that the source is asked with its ETag / date, so an
  * unchanged file costs a 304. A missing file is kept as null when allowed.
+ * `key` keeps answers under one name when the address itself changes with the time.
+ * With `wait`, a source that failed is left alone for that long.
  */
-async function fetchKept(url: string, opts: { fresh: number; gzip?: boolean; missingOk?: boolean }): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
-    const have = kept.get(url);
+async function fetchKept(url: string, opts: { fresh: number; gzip?: boolean; missingOk?: boolean; key?: string; wait?: number }): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const key = opts.key || url;
+    const have = kept.get(key);
     if (have && Date.now() - have.at < opts.fresh) {
-        kept.delete(url);
-        kept.set(url, have);
+        kept.delete(key);
+        kept.set(key, have);
         return have.data;
     }
-    const busy = fetching.get(url);
+    const busy = fetching.get(key);
     if (busy) return busy;
+    if (opts.wait && Date.now() - (failed.get(key) ?? -Infinity) < opts.wait) throw new Error('Failed a moment ago, not asked again yet');
+    // A kept answer to another address must not be confirmed by its ETag
+    const same = have?.url === url ? have : undefined;
     const job = (async () => {
         const headers: Record<string, string> = { 'User-Agent': USER_AGENT, Accept: 'application/json, application/geo+json, application/gzip' };
-        if (have?.etag) headers['If-None-Match'] = have.etag;
-        if (have?.modified) headers['If-Modified-Since'] = have.modified;
+        if (same?.etag) headers['If-None-Match'] = same.etag;
+        if (same?.modified) headers['If-Modified-Since'] = same.modified;
         const res = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
         let data: unknown;
-        if (res.status === 304 && have) {
-            data = have.data;
+        if (res.status === 304 && same) {
+            data = same.data;
         } else if (res.status === 404 && opts.missingOk) {
             data = null;
         } else {
@@ -757,12 +766,16 @@ async function fetchKept(url: string, opts: { fresh: number; gzip?: boolean; mis
             const text = opts.gzip && raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw, { maxOutputLength: 4 * MAX_BYTES }).toString('utf8') : raw.toString('utf8');
             data = JSON.parse(text);
         }
-        kept.delete(url);
-        kept.set(url, { at: Date.now(), etag: res.headers.get('etag') || have?.etag || '', modified: res.headers.get('last-modified') || have?.modified || '', data });
+        kept.delete(key);
+        failed.delete(key);
+        kept.set(key, { url, at: Date.now(), etag: res.headers.get('etag') || same?.etag || '', modified: res.headers.get('last-modified') || same?.modified || '', data });
         while (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value as string);
         return data;
-    })().finally(() => fetching.delete(url));
-    fetching.set(url, job);
+    })().catch((err) => {
+        if (opts.wait) failed.set(key, Date.now());
+        throw err;
+    }).finally(() => fetching.delete(key));
+    fetching.set(key, job);
     return job;
 }
 
@@ -1094,76 +1107,128 @@ async function roads(ctx: Ctx): Promise<Body> {
 
 // --- Evacuation zones -------------------------------------------------------
 
-type EvacSource = { id: string; title: string; publisher: string; st: string; kind: string; url: string; layer: number; where: string; status_field: string; name_field: string; refresh_min?: number; bounds?: number[] };
+type EvacFeed = { publisher: string; url: string; layer: number; where: string; status_field: string; name_field: string };
+/** "also" lists more feeds for the same state: they carry orders the first one may not have */
+type EvacSource = EvacFeed & { id: string; title: string; st: string; kind: string; refresh_min?: number; bounds?: number[]; also?: EvacFeed[] };
 
 /** Is this the TAKWERX relay for Genasys Protect, which may only be filtered by state */
-const isRelay = (s: EvacSource) => new URL(s.url).hostname === RELAY_HOST;
+const isRelay = (f: EvacFeed) => new URL(f.url).hostname === RELAY_HOST;
+
+/** The name to credit next to the zones */
+const evacCredit = (f: EvacFeed, src: EvacSource) => (f.publisher === 'Genasys' ? 'Genasys Protect' : str(f.publisher) || str(src.title));
+
+/** One zone has a long name in one feed and a short one in another: US-CA-XTU-PVL-E044 is PVL-E044 */
+const shortZone = (id: string) => id.replace(/^US-[A-Z]{2}-(?:[A-Z]{3}-(?=.))?/, '');
+
+const OREGON_LEVELS = ['', 'Level 1 (Be ready)', 'Level 2 (Be set)', 'Level 3 (Go now)'];
+const OLD_ZONE = 7 * DAY;
+
+/** When a zone was last changed, if the feed says */
+function zoneTime(a: Record<string, unknown>): number {
+    for (const k of ['last_updated', 'last_update', 'last_edited_date', 'EditDate']) {
+        const v = a[k];
+        const t = typeof v === 'number' ? v : Date.parse(str(v).replace(' ', 'T'));
+        if (t > 0) return t;
+    }
+    return NaN;
+}
 
 async function evacZones(ctx: Ctx): Promise<Body> {
     const cat = await fetchKept(CATALOG.evac, { fresh: DAY });
     expect(cat && cat.format === 1 && Array.isArray(cat.sources), 'evacuation catalog');
     const sources = (cat.sources as EvacSource[]).filter((s) => s && s.url && s.st);
     const states = [...new Set(ctx.counties.map((c) => c.state))];
-    const jobs: { src: EvacSource; where: string }[] = [];
+    const jobs: { src: EvacSource; feed: EvacFeed; where: string }[] = [];
     for (const st of states) {
         const own = sources.filter((s) => s.st === st && (!Array.isArray(s.bounds) || s.bounds.length !== 4
             // Catalog bounds are [south, west, north, east]
             || boxesTouch([Number(s.bounds[1]), Number(s.bounds[0]), Number(s.bounds[3]), Number(s.bounds[2])], ctx.bbox)));
         if (own.length) {
-            for (const s of own) jobs.push({ src: s, where: str(s.where) || '1=1' });
+            for (const s of own) for (const f of [s, ...(Array.isArray(s.also) ? s.also : [])]) if (f && f.url) jobs.push({ src: s, feed: f, where: str(f.where) || '1=1' });
         } else {
             // States without their own entry: the relay's "other states" entry, asked for this state only
             const other = sources.find((s) => s.st === 'US' && isRelay(s));
-            if (other && /^[A-Z]{2}$/.test(st)) jobs.push({ src: other, where: `state_abbr = '${st}'` });
+            if (other && /^[A-Z]{2}$/.test(st)) jobs.push({ src: other, feed: other, where: `state_abbr = '${st}'` });
         }
     }
     if (!jobs.length) return {};
-    const lines: Line[] = [];
-    const shapes: Shape[] = [];
-    const publishers = new Set<string>();
-    let zones = 0;
-    const answers = await Promise.allSettled(jobs.map(async ({ src, where }) => {
-        const relay = isRelay(src);
+    const answers = await Promise.allSettled(jobs.map(async ({ src, feed, where }) => {
+        const relay = isRelay(feed);
         const params = new URLSearchParams({ f: 'json', where, outFields: '*', returnGeometry: 'true', outSR: '4326' });
         // Only public agency services get the area: the relay takes nothing but the state
         if (!relay) for (const [k, v] of Object.entries({ geometry: ctx.bbox.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' })) params.set(k, v);
         const live = src.kind === 'live';
-        const json = await fetchKept(`${safeUrl(`${src.url.replace(/\/+$/, '')}/${Number(src.layer) || 0}/query`)}?${params}`, { fresh: relay ? MINUTE : live ? Math.max(1, Number(src.refresh_min) || 5) * MINUTE : DAY });
+        const json = await fetchKept(`${safeUrl(`${feed.url.replace(/\/+$/, '')}/${Number(feed.layer) || 0}/query`)}?${params}`, { fresh: relay ? MINUTE : live ? Math.max(1, Number(src.refresh_min) || 5) * MINUTE : DAY });
         expect(json && Array.isArray(json.features), 'evacuation zones');
-        return { src, features: json.features as Feature[] };
+        return { features: json.features as Feature[], cut: json.exceededTransferLimit === true };
     }));
     if (answers.every((a) => a.status === 'rejected')) throw new Error('No evacuation source answered');
-    for (const a of answers) {
-        if (a.status !== 'fulfilled') continue;
-        const { src, features } = a.value;
-        const hits = features.filter((f) => f.geometry?.rings?.length && ringsTouch(f.geometry.rings, ctx.rings));
-        if (!hits.length) continue;
-        publishers.add(src.publisher === 'Genasys' ? 'Genasys Protect' : str(src.publisher) || str(src.title));
-        zones += hits.length;
-        const byStatus = new Map<string, { names: Set<string>; reasons: Set<string> }>();
-        for (const f of hits) {
+    const orders: Line[] = [];
+    const quiet: Line[] = [];
+    const missing: string[] = [];
+    const shapes: Shape[] = [];
+    const publishers = new Set<string>();
+    /** Zones already listed from an earlier feed, and whether that one had them under an order */
+    const seen = new Map<string, boolean>();
+    let old = false;
+    answers.forEach((answer, i) => {
+        const { src, feed } = jobs[i];
+        const live = src.kind === 'live';
+        const credit = evacCredit(feed, src);
+        if (answer.status === 'rejected' || answer.value.cut) missing.push(credit);
+        if (answer.status === 'rejected') {
+            console.error(`area-report: evacuation feed ${credit}:`, answer.reason instanceof Error ? answer.reason.message : answer.reason);
+            return;
+        }
+        const byStatus = new Map<string, { active: boolean; names: Set<string>; reasons: Set<string>; newest: number }>();
+        const here = new Map<string, boolean>();
+        for (const f of answer.value.features) {
+            if (!f.geometry?.rings?.length || !ringsTouch(f.geometry.rings, ctx.rings)) continue;
             const a = f.attributes;
-            const name = [str(a[src.name_field]) || 'zone', str(a.known_as)].filter(Boolean).join(' ');
-            const status = src.status_field ? str(a[src.status_field]) : '';
-            const active = !!status && !/^normal|^none$|^lifted|^clear/i.test(status);
-            const label = src.kind === 'live' ? (active ? status : 'No order') : 'Planning zones';
-            const item = byStatus.get(label) || { names: new Set<string>(), reasons: new Set<string>() };
+            const id = str(a[feed.name_field]);
+            const raw = feed.status_field ? str(a[feed.status_field]) : '';
+            const status = /^[123]$/.test(raw) ? (src.st === 'OR' ? OREGON_LEVELS[Number(raw)] : `Level ${raw}`) : raw || 'Status not given';
+            const active = live && !/^normal|^none$|^lifted|^clear|^all clear/i.test(status);
+            const key = shortZone(id);
+            if (live && id) {
+                // Already listed, unless only this feed has it under an order: then show it
+                const before = seen.get(key);
+                if (before !== undefined && (before || !active)) continue;
+                here.set(key, active || here.get(key) === true);
+            }
+            const label = live ? (active ? status : 'No order') : 'Planning zones';
+            const item = byStatus.get(label) || { active, names: new Set<string>(), reasons: new Set<string>(), newest: NaN };
+            const name = [id || 'zone without a name', str(a.known_as)].filter(Boolean).join(' ');
             item.names.add(name);
             const reason = str(a.zone_status_reason).split(/[.\n]/)[0].trim().slice(0, 80);
             if (active && reason) item.reasons.add(reason);
+            const t = zoneTime(a);
+            if (!Number.isNaN(t) && !(t <= item.newest)) item.newest = t;
             byStatus.set(label, item);
-            if (src.kind !== 'live' || active) for (const r of f.geometry!.rings!) if (shapes.length < MAX_SHAPES) shapes.push(shapeOf(active ? 'Evacuation order or warning' : 'Evacuation zone', name, [label, reason].filter(Boolean).join(': '), r, true));
+            if (!live || active) for (const r of f.geometry.rings) if (shapes.length < MAX_SHAPES) shapes.push(shapeOf(active ? 'Evacuation order or warning' : 'Evacuation zone', name, [label, reason, credit].filter(Boolean).join(': '), r, true));
         }
-        for (const [label, { names, reasons }] of [...byStatus.entries()].sort((x, y) => (x[0] === 'No order' ? 1 : 0) - (y[0] === 'No order' ? 1 : 0))) {
+        for (const [key, active] of here) seen.set(key, active || seen.get(key) === true);
+        if (byStatus.size) publishers.add(credit);
+        for (const [status, { active, names, reasons, newest }] of byStatus) {
             const uniq = [...names].sort();
+            const label = `${status}, ${live ? credit : str(src.title) || credit}`;
+            if (live && !active) {
+                quiet.push({ label, value: `${uniq.length} zone${uniq.length > 1 ? 's' : ''} on record, none of them under orders` });
+                continue;
+            }
             const why = reasons.size && reasons.size <= 2 ? ` (${[...reasons].join('; ')})` : '';
-            lines.push({ label: `${label}, ${str(src.title)}`, value: label === 'No order' ? `${uniq.length} zone${uniq.length > 1 ? 's' : ''} on record, none under orders` : `${uniq.slice(0, 30).join(', ')}${uniq.length > 30 ? ` and ${uniq.length - 30} more` : ''}${why}` });
+            const stale = active && Date.now() - newest > OLD_ZONE;
+            if (stale) old = true;
+            (active ? orders : quiet).push({ label, value: `${uniq.slice(0, 30).join(', ')}${uniq.length > 30 ? ` and ${uniq.length - 30} more` : ''}${why}${stale ? `. Last changed ${day(new Date(newest).toISOString())}` : ''}` });
         }
-    }
+    });
+    const gaps = [...new Set(missing)];
+    const lines = [...orders, ...quiet, ...(gaps.length ? [{ label: 'Incomplete', value: `${gaps.join(', ')} did not answer in full, so orders may be missing here` }] : [])];
     return {
         lines, shapes,
+        none: jobs.some((j) => j.src.st !== 'US' && j.src.kind === 'live') ? 'No evacuation orders or zones in the feeds for this area' : '',
         source: `${[...publishers].join(', ') || 'Agency evacuation zones'}, ${VIA}`,
-        note: zones ? 'Orders come from the issuing agency. Confirm with them before acting.' : '',
+        note: ['Orders come from the issuing agency. Confirm with them before acting.', old ? 'An order that has not changed for a long time may be over.' : ''].filter(Boolean).join(' '),
     };
 }
 
@@ -1215,7 +1280,7 @@ function pointOf(v: unknown): Pt | null {
     return null;
 }
 
-/** A feed is read from its agency no more often than this, however many reports ask */
+/** A feed is read from its agency no more often than this, however many reports ask and even if it failed */
 const CALL_FEED_MS = 5 * MINUTE;
 
 async function feedCalls(ctx: Ctx, f: Feed): Promise<Place[]> {
@@ -1223,14 +1288,13 @@ async function feedCalls(ctx: Ctx, f: Feed): Promise<Place[]> {
     zoneParts(Date.now(), zone); // a zone this server doesn't know fails here
     const hours = Math.max(1, Math.min(72, Number(f.window_hours) || 2));
     const since = Date.now() - hours * 3600 * 1000;
+    const keep = { fresh: CALL_FEED_MS, wait: CALL_FEED_MS, key: `calls:${str(f.id) || f.url}` };
     let rows: { row: Record<string, unknown>; at: Pt | null }[];
     if (f.adapter === 'socrata') {
         const t = str(f.time);
         expect(/^\w+$/.test(t), 'call feed time field');
-        // The window is taken on whole 5-minute steps, so the kept answer is reused between reports
-        const from = Math.floor(since / CALL_FEED_MS) * CALL_FEED_MS;
-        const where = `${t} > '${str(f.time_kind) === 'utc' ? new Date(from).toISOString().slice(0, 19) : floating(from, zone)}'${str(f.where) ? ` AND (${str(f.where)})` : ''}`;
-        const json = await fetchKept(`${safeUrl(f.url)}?${new URLSearchParams({ $where: where, $order: `${t} DESC`, $limit: '1000' })}`, { fresh: CALL_FEED_MS });
+        const where = `${t} > '${str(f.time_kind) === 'utc' ? new Date(since).toISOString().slice(0, 19) : floating(since, zone)}'${str(f.where) ? ` AND (${str(f.where)})` : ''}`;
+        const json = await fetchKept(`${safeUrl(f.url)}?${new URLSearchParams({ $where: where, $order: `${t} DESC`, $limit: '1000' })}`, keep);
         expect(Array.isArray(json), 'call feed');
         rows = json.map((row: Record<string, unknown>) => ({ row, at: pointOf(row[str(f.point)]) }));
     } else if (f.adapter === 'arcgis') {
@@ -1239,7 +1303,7 @@ async function feedCalls(ctx: Ctx, f: Feed): Promise<Place[]> {
             f: 'json', where: str(f.where) || '1=1', outFields: '*', returnGeometry: 'true', outSR: '4326', resultRecordCount: '1000',
             orderByFields: `${str(f.time)} DESC`, geometry: box.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
         });
-        const json = await fetchKept(`${safeUrl(f.url).replace(/\/+$/, '')}/query?${params}`, { fresh: CALL_FEED_MS });
+        const json = await fetchKept(`${safeUrl(f.url).replace(/\/+$/, '')}/query?${params}`, keep);
         expect(json && Array.isArray(json.features), 'call feed');
         rows = (json.features as Feature[]).map((ft) => ({ row: ft.attributes as Record<string, unknown>, at: ft.geometry?.x !== undefined ? [Number(ft.geometry.x), Number(ft.geometry.y)] as Pt : pointOf(ft.attributes[str(f.point)]) }));
     } else {

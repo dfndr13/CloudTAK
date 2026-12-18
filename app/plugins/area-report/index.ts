@@ -23,6 +23,8 @@ const ROUTE_NAME = 'home-menu-area-report';
 export default class SitRepPlugin implements PluginInstance {
     api: PluginAPI;
     unwatch: (() => void) | null = null;
+    /** Goes up at every enable and disable, so an enable that was overtaken stops */
+    turn = 0;
 
     constructor(api: PluginAPI) {
         this.api = api;
@@ -36,8 +38,10 @@ export default class SitRepPlugin implements PluginInstance {
     }
 
     async enable(): Promise<void> {
+        const mine = ++this.turn;
         setHost(this.api);
         await initHost();
+        if (mine !== this.turn) return;
         this.api.menu.add({
             key: MENU_KEY,
             label: 'Sit Rep',
@@ -46,10 +50,12 @@ export default class SitRepPlugin implements PluginInstance {
             description: 'A situation report for any area from public agency data',
             icon: markRaw(IconClipboardText) as unknown as MenuItemConfig['icon'],
         });
+        this.unwatch?.();
         this.unwatch = watch(() => [state.area, state.report, state.shown], redraw);
     }
 
     async disable(): Promise<void> {
+        this.turn++;
         this.unwatch?.();
         this.unwatch = null;
         cancelDrawing();
