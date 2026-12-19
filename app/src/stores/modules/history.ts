@@ -244,6 +244,32 @@ export function aircraftPopup(feat: Feature, typeName?: string, speedUnit?: stri
     }, typeName, speedUnit) + remarks;
 }
 
+/** Remarks longer than this are cut in the hover box; a click still shows all of them */
+const MAX_REMARKS = 400;
+
+/**
+ * Hover box for any other marker from a feed: its name and remarks. One that
+ * reports motion (a vehicle) gets the aircraft box. Nothing for a marker with
+ * no text, a person (team color) or one placed by hand (CoT how `h-...`).
+ */
+export function markerPopup(feat: Feature, typeName?: string, speedUnit?: string): string {
+    const props = feat.properties;
+    if (props.group || String(props.how || '').startsWith('h')) return '';
+    if (Number.isFinite(props.speed)) return aircraftPopup(feat, typeName, speedUnit);
+
+    const callsign = String(props.callsign || '').trim();
+    const remarks = String(props.remarks || '').trim();
+    const lines: string[] = [];
+
+    if (callsign) lines.push(`<div class='cloudtak-history-popup-title'>${escapeHtml(callsign)}</div>`);
+    if (remarks) {
+        const text = remarks.length > MAX_REMARKS ? `${remarks.slice(0, MAX_REMARKS)}...` : remarks;
+        lines.push(`<div style='white-space: pre-line'>${escapeHtml(text)}</div>`);
+    }
+
+    return lines.join('');
+}
+
 /**
  * Draws every `feature_history` point and the per-UID trail through them on
  * a dedicated GeoJSON source kept directly beneath the Map Features overlay.
@@ -657,7 +683,13 @@ export default class HistoryLayer {
 
             const feat = cot ? cot.as_feature() : undefined;
 
-            if (!feat || feat.geometry.type !== 'Point' || !isAircraftType(feat.properties.type)) {
+            const render = (typeName?: string): string => {
+                if (!feat || feat.geometry.type !== 'Point') return '';
+                const popup = isAircraftType(feat.properties.type) ? aircraftPopup : markerPopup;
+                return popup(feat, typeName, this.mapStore.speedUnit);
+            };
+
+            if (!feat || feat.geometry.type !== 'Point' || !render()) {
                 this.liveShown = false;
                 if (this.livePopup) this.livePopup.remove();
                 return;
@@ -672,13 +704,13 @@ export default class HistoryLayer {
                 });
             }
 
-            // The aircraft sits on the end of its own trail: one box, not two
+            // A moving marker sits on the end of its own trail: one box, not two
             this.liveShown = true;
             if (this.popup) this.popup.remove();
 
             const type = feat.properties.type;
             this.livePopup
-                .setHTML(aircraftPopup(feat, this.typeNames.get(type), this.mapStore.speedUnit))
+                .setHTML(render(this.typeNames.get(type)))
                 .setLngLat(feat.geometry.coordinates.slice(0, 2) as [number, number])
                 .addTo(this.mapStore.map);
 
@@ -687,11 +719,11 @@ export default class HistoryLayer {
                 this.typeNames.set(type, resolved.name);
 
                 if (this.liveId === id && this.livePopup.isOpen()) {
-                    this.livePopup.setHTML(aircraftPopup(feat, resolved.name, this.mapStore.speedUnit));
+                    this.livePopup.setHTML(render(resolved.name));
                 }
             }
         } catch (err) {
-            console.warn('Aircraft popup failed', err);
+            console.warn('Marker popup failed', err);
         }
     }
 

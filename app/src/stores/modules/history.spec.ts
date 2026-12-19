@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FeatureHistorySource, type DBBreadcrumb, type DBFeatureHistory } from '../../database.ts';
-import { historyCollection, historyPointFeature, defaultPopup, aircraftPopup, isAircraftType, HISTORY_DEFAULT_COLOR } from './history.ts';
+import { historyCollection, historyPointFeature, defaultPopup, aircraftPopup, markerPopup, isAircraftType, HISTORY_DEFAULT_COLOR } from './history.ts';
 
 function row(uid: string, time: string, coordinates: number[], props: Record<string, unknown> = {}): DBFeatureHistory {
     return {
@@ -117,6 +117,38 @@ describe('altitude and aircraft popups', () => {
         expect(html).toContain('Civil Fixed Wing');
         expect(html).toContain('Alt: 3,281 ft');
         expect(html).toContain('A &amp; B &lt;x&gt;');
+    });
+});
+
+describe('markerPopup', () => {
+    const marker = (properties: object) => ({
+        id: 'M',
+        type: 'Feature',
+        properties: { callsign: 'Test Tower', type: 'a-u-G', time: '2026-10-26T10:00:00.000Z', ...properties },
+        geometry: { type: 'Point', coordinates: [1, 1, 9999999] },
+    }) as never;
+
+    it('shows name and escaped remarks, without type or time, for a fixed marker', () => {
+        const html = markerPopup(marker({ remarks: '1 Main St <x>' }), 'Ground');
+        expect(html).toContain('Test Tower');
+        expect(html).toContain('1 Main St &lt;x&gt;');
+        expect(html).not.toContain('Ground');
+        expect(html).not.toContain('cloudtak-history-popup-time');
+    });
+
+    it('shows speed for a vehicle', () => {
+        expect(markerPopup(marker({ speed: 10 }), 'Vehicle', 'mi/h')).toContain('Speed: 22 mph');
+    });
+
+    it('cuts long remarks and stays empty without any text', () => {
+        expect(markerPopup(marker({ remarks: 'a'.repeat(900) })).length).toBeLessThan(600);
+        expect(markerPopup(marker({ callsign: ' ' }))).toBe('');
+    });
+
+    it('leaves handmade markers and people alone', () => {
+        expect(markerPopup(marker({ how: 'm-g' }))).toContain('Test Tower');
+        expect(markerPopup(marker({ how: 'h-g-i-g-o' }))).toBe('');
+        expect(markerPopup(marker({ how: 'm-g', group: { name: 'Cyan', role: 'Team Member' } }))).toBe('');
     });
 });
 
