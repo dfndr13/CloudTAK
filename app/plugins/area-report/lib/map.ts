@@ -49,13 +49,18 @@ const COLORS: Record<string, string> = {
     'Nursing home': '#d6336c', Dialysis: '#d6336c', 'Urgent care': '#e03131', Pharmacy: '#ae3ec9', Fuel: '#5c940d', Grocery: '#5c940d',
     'Animal shelter': '#9c36b5', Fairgrounds: '#9c36b5', Equestrian: '#9c36b5', 'Cooling center': '#1c7ed6', 'Warming center': '#f76707',
     'Road closure': '#c92a2a', Crash: '#c92a2a', Hazard: '#e8590c', 'Lane closure': '#f59f00', Roadwork: '#f59f00', 'Road information': '#868e96', Call: '#1971c2',
+    Detour: '#2f9e44', Shelter: '#2f9e44', 'Supply point': '#1c7ed6', 'Outdoor siren': '#f59f00', 'Storm pump': '#0c8599',
 };
 
 const SHAPE_COLORS: Record<string, string> = {
+    'Road closure': '#c92a2a', 'Lane closure': '#f59f00', Detour: '#2f9e44', 'Fire district': '#e8590c', Levee: '#0c8599',
     'Power line': '#7048e8', 'Evacuation order or warning': '#e03131', 'Evacuation zone': '#868e96',
     'Military operations area': '#ae3ec9', 'Restricted area': '#c92a2a', 'Prohibited area': '#c92a2a', 'Warning area': '#e8590c', 'Alert area': '#e8590c',
     'Class B airspace': '#1971c2', 'Class C airspace': '#ae3ec9', 'Class D airspace': '#1c7ed6',
 };
+
+/** Drawn thicker, so they show on top of the road */
+const ROAD_LINES = new Set(['Road closure', 'Lane closure', 'Detour']);
 
 export function placeColor(p: Place): string {
     return COLORS[p.kind] || '#7048e8';
@@ -69,7 +74,7 @@ export function redraw(): void {
         type: 'FeatureCollection',
         features: shown.flatMap((s) => s.shapes || []).map((sh) => ({
             type: 'Feature',
-            properties: { color: SHAPE_COLORS[sh.kind] || '#7048e8', width: sh.kind === 'Power line' ? 1.5 : 2 },
+            properties: { color: SHAPE_COLORS[sh.kind] || '#7048e8', width: sh.kind === 'Power line' ? 1.5 : sh.kind === 'Levee' || ROAD_LINES.has(sh.kind) ? 4 : 2 },
             geometry: sh.closed ? { type: 'Polygon', coordinates: [sh.coords] } : { type: 'LineString', coordinates: sh.coords },
         })),
     });

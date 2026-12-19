@@ -24,8 +24,9 @@ The outline, the drawing, the places and the lines (power lines, airspace, evacu
 |---|---|
 | Jurisdiction | US Census Bureau |
 | Weather alerts, weather and daylight | National Weather Service |
-| Evacuation zones | Genasys Protect, Cal OES, CAL FIRE, Oregon OEM and county or state agencies (named with the zones), through the Sit Rep catalogs |
-| Road incidents | Each state's traveler information system (the state agency is named with each incident), through the Sit Rep catalogs |
+| Evacuation zones | Genasys Protect, Cal OES, CAL FIRE, Oregon OEM and county or state agencies (named with the zones), through the Sit Rep catalogs, and the county's own notices where listed under [Local sources](#local-sources) |
+| Road incidents | Each state's traveler information system (the state agency is named with each incident), through the Sit Rep catalogs, and the county's own closures where listed under [Local sources](#local-sources) |
+| Shelters and supply points | The county's own list of open places ([Local sources](#local-sources) only) |
 | Calls for service | The agency's own public call feed, listed in the Sit Rep catalogs (a few cities) |
 | Flight restrictions | FAA |
 | Airspace (Class B, C, D, military operations, restricted areas) | FAA data, through the Sit Rep catalogs |
@@ -36,6 +37,7 @@ The outline, the drawing, the places and the lines (power lines, airspace, evacu
 | Stations, jails and schools | USGS National Map |
 | Supplies and services (urgent care, pharmacies, fuel, groceries, animal shelters, fairgrounds) | Overture Maps places, through the Sit Rep catalogs |
 | Cooling and warming centers | The city's own list, through the Sit Rep catalogs (a few cities) |
+| Local resources (fire districts, outdoor sirens, levees, storm water pumps) | The county's and cities' own maps ([Local sources](#local-sources) only) |
 | Flood zones | FEMA, through Esri |
 | Dams | US Army Corps of Engineers |
 | Power plants | US Energy Information Administration |
@@ -61,6 +63,22 @@ TAKWERX publishes the catalogs behind Sit Rep and lets this plugin use them. The
 - Each section shows the original source of its data and any terms the catalog gives, and the panel shows "Data: Sit Rep catalogs (TAKWERX)".
 
 The catalog addresses are for this plugin. Please do not use them as a public API for other apps. Report data problems as an issue on this repository, and they will be passed on.
+
+## Local sources
+
+Some counties and cities publish their own closures, evacuation notices, shelters and reference maps. Where a county is on the list below, a report that covers it includes them, read straight from the agency.
+
+**Nothing local shows in reports for other areas.** No county is a default or comes first: the list only says where local data is available so far.
+
+| Area | Publishers |
+|---|---|
+| Saline County, Kansas | Saline County; City of Salina |
+
+A report outside these areas has the same national and state sections as always, and Sit Rep does not contact the agencies on this list.
+
+**To add a county**, add an entry to the `LOCAL` list in `server/area-report.ts`, or open an issue with the layer addresses. Many agencies use Esri's standard emergency layers (`RoadClosures_public`, `NoticesAndEvacuations_public`, `Resources_public`). For those, the addresses are all that is needed. Reference layers also need the name of the field to show.
+
+Please add only layers the agency publishes for the public, and never a layer with private people's names or home addresses. Sit Rep does not ask for the contact names, phone numbers or email addresses in the shelter layers.
 
 ## Install
 
@@ -131,6 +149,7 @@ No CloudTAK file is imported by the browser part, only the plugin API and packag
 - **OpenStreetMap contributors**: power lines, under the [Open Database License](https://www.openstreetmap.org/copyright).
 - **[Overture Maps Foundation](https://overturemaps.org)**: supplies and services, and the power line data set.
 - **[CloudTAK](https://github.com/dfpc-coe/CloudTAK)**: the menu frame (`plugin/lib/vendor/MenuTemplate.vue`) is copied from it, under AGPL-3.0.
+- **Saline County and the City of Salina, Kansas**: closures, notices and local resources from their public maps.
 - Every public agency listed under [What a report covers](#what-a-report-covers).
 
 ## License

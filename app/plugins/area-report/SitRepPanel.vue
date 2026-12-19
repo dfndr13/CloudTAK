@@ -245,7 +245,7 @@ import { drawArea, placeColor, viewArea, zoomToArea, zoomToPlace } from './lib/m
 import { VERSION } from './version.ts';
 
 /** Sections open at first: what is happening now */
-const OPEN = ['jurisdiction', 'alerts', 'weather', 'evac', 'roads', 'calls', 'tfrs', 'people'];
+const OPEN = ['jurisdiction', 'alerts', 'weather', 'evac', 'roads', 'shelters', 'calls', 'tfrs', 'people'];
 
 const router = useRouter();
 const text = ref('');

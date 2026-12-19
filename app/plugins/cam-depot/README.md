@@ -129,6 +129,13 @@ In the apps, video opens in CloudTAK's own video pane as on the web. The apps' v
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
 
+### v1.2.3
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**Changed**
+- Cam Depot has its own menu icon, a dome camera. It used the same icon as CloudTAK's Videos.
+
 ### v1.2.2
 
 Minimum CloudTAK v14.4.0, no upper limit.

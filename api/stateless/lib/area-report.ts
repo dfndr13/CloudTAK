@@ -3,7 +3,8 @@
  *
  * Made in collaboration with TAKWERX, based on the idea of their Sit Rep for ATAK.
  * Public agency services, plus the Sit Rep catalogs TAKWERX publishes, used
- * with their permission (see "Sit Rep catalogs" below).
+ * with their permission (see "Sit Rep catalogs" below), and layers a county or
+ * city publishes itself (see "Local sources" below).
  *
  * Takes an area (polygon) and returns a read-only report. Each section is
  * fetched on its own: one that fails says so and the others still work.
@@ -41,7 +42,7 @@ export class AreaError extends Error {}
 export type AreaMatch = { id: string; name: string; state: string; kind: 'county' | 'city' };
 
 type Attrs = Record<string, string | number | null | undefined>;
-type Feature = { attributes: Attrs; geometry?: { rings?: Ring[]; x?: number; y?: number } };
+type Feature = { attributes: Attrs; geometry?: { rings?: Ring[]; paths?: Pt[][]; x?: number; y?: number } };
 type County = { name: string; geoid: string; state: string };
 type Ctx = {
     rings: Ring[];
@@ -1063,14 +1064,233 @@ async function airspace(ctx: Ctx): Promise<Body> {
     };
 }
 
-const ROAD_KINDS: Record<string, string> = { closure: 'Road closure', crash: 'Crash', hazard: 'Hazard', lanes: 'Lane closure', roadwork: 'Roadwork', info: 'Road information' };
-const ROAD_ORDER = ['closure', 'crash', 'hazard', 'lanes', 'roadwork', 'info'];
+// ---------------------------------------------------------------------------
+// Local sources: layers a county or city publishes itself
+//
+// Read straight from the agency, only when a report covers that county. Many
+// agencies use Esri's standard emergency layers (RoadClosures_public,
+// NoticesAndEvacuations_public, Resources_public). For those, adding a county
+// means adding an entry here with the addresses; the field names are the same.
+//
+// Only add layers the agency publishes for the public, and never one with names
+// of private people or with home addresses. Only the fields named below are asked for.
+// ---------------------------------------------------------------------------
 
-async function roads(ctx: Ctx): Promise<Body> {
+type Reference = {
+    /** What one is called on the map, and several in the report */
+    kind: string; plural: string;
+    agency: string;
+    /** Layer address, with the layer number */
+    url: string;
+    /** Field that names it, with text to put in front ("Siren 10") */
+    name: string; prefix?: string;
+    /** More fields to show */
+    detail?: string[];
+    /** List the names in the report, not only the number */
+    list?: boolean;
+};
+type Local = {
+    /** Census county code (state + county) */
+    county: string; st: string;
+    agency: string;
+    zone: string;
+    /** Service addresses (Esri's standard emergency layers), without a layer number */
+    roads?: string;
+    evac?: string;
+    resources?: string;
+    reference?: Reference[];
+};
+
+const SALINE_KS = 'https://services2.arcgis.com/cuBVqVP04yYSBGZ9/arcgis/rest/services';
+const LOCAL: Local[] = [
+    {
+        county: '20169', st: 'KS', agency: 'Saline County, KS', zone: 'America/Chicago',
+        roads: `${SALINE_KS}/RoadClosures_public_18ffb62fec7a4d2c83525b948f032a22/FeatureServer`,
+        evac: `${SALINE_KS}/NoticesAndEvacuations_public_ef27687337404921a7c3fa1d89c5cd02/FeatureServer`,
+        resources: `${SALINE_KS}/Resources_public_ef27687337404921a7c3fa1d89c5cd02/FeatureServer`,
+        reference: [
+            { kind: 'Fire district', plural: 'Fire districts', agency: 'Saline County, KS', url: `${SALINE_KS}/Rural_Fire_Districts/FeatureServer/0`, name: 'LABEL', list: true },
+            { kind: 'Outdoor siren', plural: 'Outdoor warning sirens', agency: 'Saline County, KS', url: `${SALINE_KS}/SIRENS/FeatureServer/0`, name: 'SITE_NUM', prefix: 'Siren', detail: ['ADDRESS', 'LOCATION', 'SITE_CITY'] },
+            { kind: 'Levee', plural: 'Levee sections', agency: 'City of Salina, KS', url: 'https://services.arcgis.com/a2nS8siweXHvPShD/arcgis/rest/services/LeveeSystem/FeatureServer/0', name: 'Type' },
+            { kind: 'Storm pump', plural: 'Storm water pumps', agency: 'City of Salina, KS', url: 'https://gis.salina.org/arcgis/rest/services/Utilities/MapServer/12', name: 'ID', detail: ['NAME'] },
+        ],
+    },
+];
+const LOCAL_MS = 5 * MINUTE;
+/** Work announced this far ahead is listed too */
+const SOON = 7 * DAY;
+
+const localSources = (ctx: Ctx) => LOCAL.filter((l) => ctx.counties.some((c) => c.geoid === l.county));
+
+/** What a layer has in the area's box; throws if the agency does not answer or not in full */
+async function localLayer(ctx: Ctx, layer: string, fields: string, fresh = LOCAL_MS): Promise<Feature[]> {
+    const params = new URLSearchParams({
+        f: 'json', where: '1=1', outFields: fields, returnGeometry: 'true', outSR: '4326', geometryPrecision: '5',
+        geometry: ctx.bbox.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+    });
+    const json = await fetchKept(`${safeUrl(`${layer}/query`)}?${params}`, { fresh });
+    expect(json && Array.isArray(json.features) && json.exceededTransferLimit !== true, 'local layer');
+    return json.features;
+}
+
+const localDay = (v: unknown, zone: string) => (Number(v) > 0 ? new Date(Number(v)).toLocaleDateString('en-US', { timeZone: zone, month: 'short', day: 'numeric', year: 'numeric' }) : '');
+
+/** Not started (and not soon), ended, or switched off by the agency */
+function notNow(a: Attrs, start: string, end: string): boolean {
+    const now = Date.now();
+    return str(a.activeincid) === 'No' || pos(a[start]) > now + SOON || (pos(a[end]) > 0 && pos(a[end]) < now);
+}
+
+/** Agencies try a new layer with an entry called "test" and leave it there */
+const isTest = (name: unknown) => /^test(ing)?[\s\d.!-]*$/i.test(str(name));
+
+/** A place to tap on a line: its middle, or a corner that is inside the area */
+function tapPoint(ctx: Ctx, line: Pt[]): Pt {
+    const mid: Pt = line.length === 2 ? [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2] : line[Math.floor(line.length / 2)];
+    return insideArea(ctx, mid) ? mid : line.find((p) => insideArea(ctx, p)) || mid;
+}
+
+type LocalRoads = { places: Place[]; shapes: Shape[]; agencies: string[]; missing: string[] };
+
+async function localRoads(ctx: Ctx): Promise<LocalRoads> {
+    const out: LocalRoads = { places: [], shapes: [], agencies: [], missing: [] };
+    await Promise.all(localSources(ctx).map(async (l) => {
+        if (!l.roads) return;
+        const common = 'street,description,starttime,endtime,activeincid';
+        const answers = await Promise.allSettled([
+            localLayer(ctx, `${l.roads}/0`, `${common},reason,accessallowed`),
+            localLayer(ctx, `${l.roads}/1`, `${common},reason,accessallowed,laneimpact,direction,altroute`),
+            localLayer(ctx, `${l.roads}/2`, common),
+        ]);
+        if (answers.some((a) => a.status === 'rejected')) out.missing.push(l.agency);
+        if (answers.every((a) => a.status === 'rejected')) return;
+        out.agencies.push(l.agency);
+        answers.forEach((answer, layer) => {
+            if (answer.status === 'rejected') return;
+            for (const { attributes: a, geometry } of answer.value) {
+                if (notNow(a, 'starttime', 'endtime') || isTest(a.street) || isTest(a.description)) continue;
+                const lines = geometry?.paths?.filter((line) => line.length > 1 && lineTouches(line, ctx)) || [];
+                const at: Pt | null = layer === 0 ? [Number(geometry?.x), Number(geometry?.y)] : lines[0] ? tapPoint(ctx, lines[0]) : null;
+                if (!at || (layer === 0 && !insideArea(ctx, at))) continue;
+                const impact = str(a.laneimpact);
+                const about = str(a.description).replace(/\s+/g, ' ').replace(/\.$/, '').slice(0, 300);
+                // The form can say "one lane" while the description says the road is closed: believe the worse one
+                const shut = /^(the )?(road|street|bridge)?\s*(is |will be )?closed\b/i.test(about);
+                const kind = layer === 2 ? 'Detour' : impact && impact !== 'All Lanes' && !shut ? 'Lane closure' : 'Road closure';
+                const name = str(a.street) || (layer === 0 ? 'Road block' : kind);
+                const [from, to] = [localDay(a.starttime, l.zone), localDay(a.endtime, l.zone)];
+                const detail = [
+                    shut ? '' : impact === 'Alternating One Way' ? 'one lane, alternating traffic' : impact.toLowerCase(), str(a.direction).toLowerCase(), str(a.reason).toLowerCase(),
+                    str(a.accessallowed) ? `access: ${str(a.accessallowed).toLowerCase()}` : '', about,
+                    str(a.altroute) ? `alternate route: ${str(a.altroute).slice(0, 200)}` : '',
+                    pos(a.starttime) > Date.now() ? `starts ${from}${to ? `, until ${to}` : ''}` : to ? `until ${to}` : from ? `since ${from}` : '', l.agency,
+                ].filter(Boolean).join(', ');
+                out.places.push({ kind, name, detail, lat: at[1], lon: at[0], inside: true });
+                for (const line of lines) if (out.shapes.length < MAX_SHAPES) out.shapes.push(shapeOf(kind, name, detail, line, false));
+            }
+        });
+    }));
+    return out;
+}
+
+/** Names for the codes in Esri's standard evacuation layer */
+const EVAC_TYPES: Record<string, string> = {
+    'Level 3': 'Mandatory evacuation order', 'Level 2': 'Evacuation warning', 'Level 1': 'Advisory notice',
+    'Voluntary Evacuation': 'Voluntary evacuation', 'Shelter in Place': 'Shelter in place', Clear: 'Lifted', 'No Evacuation Order': 'None',
+};
+
+const GOODS: [string, string][] = [['water', 'water'], ['ice', 'ice'], ['food', 'food'], ['tarps', 'tarps'], ['sandbags', 'sandbags'], ['hygiene', 'hygiene items'], ['medical', 'medical items'], ['comfortkits', 'comfort kits'], ['supportservices', 'support services'], ['petcollection', 'pet collection']];
+const SHELTER_FACTS: [string, string][] = [['allowpets', 'pets allowed'], ['largeanimal', 'large animals'], ['handicap', 'wheelchair accessible'], ['functionalneeds', 'functional needs'], ['backpower', 'generator'], ['warmingcenter', 'warming center'], ['coolingcenter', 'cooling center']];
+
+/** Open shelters and supply points. Contact names and numbers in the layer are not asked for. */
+async function shelters(ctx: Ctx): Promise<Body> {
+    const places: Place[] = [];
+    const agencies: string[] = [];
+    const missing: string[] = [];
+    const open = (a: Attrs) => str(a.status) === 'Open' && str(a.publicview) !== 'No';
+    const yes = (a: Attrs, list: [string, string][]) => list.filter(([k]) => str(a[k]) === 'Yes').map(([, text]) => text).join(', ');
+    await Promise.all(localSources(ctx).map(async (l) => {
+        if (!l.resources) return;
+        const [points, homes] = await Promise.allSettled([
+            localLayer(ctx, `${l.resources}/0`, `name,fulladdr,status,publicview,notes,operhours,${GOODS.map(([k]) => k).join(',')}`),
+            localLayer(ctx, `${l.resources}/1`, `facname,fulladdr,agency,status,publicview,capacity,numbeds,occupancy,operhours,accessres,opendate,closedate,${SHELTER_FACTS.map(([k]) => k).join(',')}`),
+        ]);
+        if (points.status === 'rejected' || homes.status === 'rejected') missing.push(l.agency);
+        agencies.push(l.agency);
+        const add = (f: Feature, kind: string, name: string, facts: string[]) => {
+            const at: Pt = [Number(f.geometry?.x), Number(f.geometry?.y)];
+            if (!open(f.attributes) || isTest(name) || !insideArea(ctx, at)) return;
+            places.push({ kind, name: name || kind, detail: [str(f.attributes.fulladdr), ...facts, str(f.attributes.operhours) ? `hours: ${str(f.attributes.operhours)}` : '', l.agency].filter(Boolean).join(', '), lat: at[1], lon: at[0], inside: true });
+        };
+        if (homes.status === 'fulfilled') for (const f of homes.value) {
+            const a = f.attributes;
+            if (notNow(a, 'opendate', 'closedate') || pos(a.opendate) > Date.now()) continue;
+            add(f, 'Shelter', str(a.facname), [str(a.agency) ? `run by ${str(a.agency)}` : '', pos(a.capacity) ? `capacity ${num(pos(a.capacity))}` : '', pos(a.numbeds) ? `${num(pos(a.numbeds))} beds available` : '', pos(a.occupancy) ? `${num(pos(a.occupancy))} people there now` : '', yes(a, SHELTER_FACTS), str(a.accessres) ? `restrictions: ${str(a.accessres)}` : '']);
+        }
+        if (points.status === 'fulfilled') for (const f of points.value) add(f, 'Supply point', str(f.attributes.name), [yes(f.attributes, GOODS), str(f.attributes.notes).slice(0, 200)]);
+    }));
+    const who = agencies.sort().join('; ');
+    return {
+        lines: [
+            ...places.slice(0, 20).map((p) => ({ label: p.kind, value: `${p.name} (${p.detail})` })),
+            ...(places.length > 20 ? [{ label: 'More', value: `${num(places.length - 20)} more on the map` }] : []),
+            ...(missing.length ? [{ label: 'Incomplete', value: `${missing.join(', ')} did not answer in full, so places may be missing here` }] : []),
+        ],
+        places,
+        none: `None listed as open by ${who}`,
+        source: who,
+        note: 'From the list the agency publishes. Confirm with them before sending people.',
+    };
+}
+
+/** Sirens, fire districts, levees and the like from the county's and cities' own maps */
+async function localResources(ctx: Ctx): Promise<Body> {
+    const refs = localSources(ctx).flatMap((l) => l.reference || []);
+    const answers = await Promise.allSettled(refs.map((ref) => localLayer(ctx, ref.url, [...new Set([ref.name, ...(ref.detail || [])])].join(','), DAY)));
+    if (answers.every((a) => a.status === 'rejected')) throw new Error('No local source answered');
+    const lines: Line[] = [];
+    const places: Place[] = [];
+    const shapes: Shape[] = [];
+    const agencies = new Set<string>();
+    answers.forEach((answer, i) => {
+        const ref = refs[i];
+        if (answer.status === 'rejected') {
+            lines.push({ label: ref.plural, value: 'not available right now' });
+            return;
+        }
+        const names: string[] = [];
+        let count = 0;
+        for (const { attributes: a, geometry } of answer.value) {
+            const own = str(a[ref.name]);
+            const name = own ? [ref.prefix, own].filter(Boolean).join(' ') : ref.kind;
+            const detail = [...(ref.detail || []).map((k) => str(a[k])), ref.agency].filter(Boolean).join(', ');
+            const at: Pt = [Number(geometry?.x), Number(geometry?.y)];
+            const paths = geometry?.paths?.filter((line) => lineTouches(line, ctx)) || [];
+            const rings = geometry?.rings && ringsTouch(geometry.rings, ctx.rings) ? geometry.rings : [];
+            if (geometry && 'x' in geometry && insideArea(ctx, at)) places.push({ kind: ref.kind, name, detail, lat: at[1], lon: at[0], inside: true });
+            else if (!paths.length && !rings.length) continue;
+            for (const line of paths) if (shapes.length < MAX_SHAPES) shapes.push(shapeOf(ref.kind, name, detail, line, false));
+            for (const ring of rings) if (shapes.length < MAX_SHAPES) shapes.push(shapeOf(ref.kind, name, detail, ring, true));
+            count++;
+            if (own) names.push(own);
+        }
+        if (!count) return;
+        agencies.add(ref.agency);
+        const uniq = [...new Set(names)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+        lines.push({ label: ref.plural, value: ref.list ? `${uniq.slice(0, 40).join(', ')}${uniq.length > 40 ? ` and ${uniq.length - 40} more` : ''}` : num(count) });
+    });
+    return { lines, places, shapes, source: [...agencies].sort().join('; ') || [...new Set(refs.map((r) => r.agency))].join('; '), note: 'Names are as the agency publishes them.' };
+}
+
+const ROAD_KINDS: Record<string, string> = { closure: 'Road closure', crash: 'Crash', hazard: 'Hazard', lanes: 'Lane closure', roadwork: 'Roadwork', detour: 'Detour', info: 'Road information' };
+const ROAD_ORDER = ['closure', 'crash', 'hazard', 'lanes', 'roadwork', 'detour', 'info'];
+
+/** The state's own incidents. null = this state has no feed */
+async function stateRoads(ctx: Ctx): Promise<{ places: Place[]; agencies: Set<string> } | null> {
     const index = await fetchKept(CATALOG.roads, { fresh: MINUTE });
     expect(index && index.states && typeof index.states === 'object', 'road index');
     const states = [...new Set(ctx.counties.map((c) => c.state))].filter((s) => index.states[s]?.file);
-    if (!states.length) return { none: 'No traveler information feed for this state' };
+    if (!states.length) return null;
     const files = await Promise.all(states.map((s) => fetchKept(safeUrl(index.states[s].file, CATALOG.roads), { fresh: MINUTE })));
     const places: Place[] = [];
     const agencies = new Set<string>();
@@ -1090,24 +1310,38 @@ async function roads(ctx: Ctx): Promise<Body> {
             });
         }
     }
+    return { places, agencies };
+}
+
+async function roads(ctx: Ctx): Promise<Body> {
+    const [answer, local] = await Promise.all([stateRoads(ctx).then((value) => ({ value, error: null }), (error: unknown) => ({ value: null, error })), localRoads(ctx)]);
+    // With a local list, a state feed that fails costs only the state's part
+    if (answer.error && !local.agencies.length) throw answer.error;
+    if (!answer.value && !answer.error && !local.agencies.length && !local.missing.length) return { none: 'No traveler information feed for this state' };
+    const places = [...local.places, ...(answer.value?.places || [])];
+    const agencies = new Set([...(answer.value?.agencies || []), ...local.agencies]);
+    const missing = [...local.missing, ...(answer.error ? ['State traveler information'] : [])];
+    const gaps = missing.length ? [{ label: 'Incomplete', value: `${missing.join(', ')} did not answer in full, so closures may be missing here` }] : [];
     const rank = (p: Place) => ROAD_ORDER.indexOf(Object.keys(ROAD_KINDS).find((k) => ROAD_KINDS[k] === p.kind) || 'info');
     places.sort((a, b) => rank(a) - rank(b));
     const counts = ROAD_ORDER.map((k) => [ROAD_KINDS[k], places.filter((p) => p.kind === ROAD_KINDS[k]).length] as const).filter(([, n]) => n);
-    const listed = places.filter((p) => rank(p) < 5).slice(0, 12);
+    const listed = places.filter((p) => rank(p) < 6).slice(0, 12);
     return {
         lines: places.length ? [
             { label: 'Incidents', value: counts.map(([k, n]) => `${k.toLowerCase()} ${n}`).join(', ') },
-            ...listed.map((p) => ({ label: p.kind, value: `${p.name} (${p.detail.split(', ').filter((x) => agencies.has(x)).join(', ') || 'state agency'})` })),
-        ] : [],
+            ...listed.map((p) => ({ label: p.kind, value: local.places.includes(p) ? `${p.name} (${p.detail})` : `${p.name} (${p.detail.split(', ').filter((x) => agencies.has(x)).join(', ') || 'state agency'})` })),
+            ...gaps,
+        ] : gaps,
         places,
-        source: `${agencies.size ? [...agencies].sort().join(', ') : 'State traveler information'}, ${VIA}`,
-        note: "From each state's traveler information system. Check it before sending people.",
+        shapes: local.shapes,
+        source: [...local.agencies.sort(), `${answer.value?.agencies.size ? [...answer.value.agencies].sort().join(', ') : 'State traveler information'}, ${VIA}`].join('; '),
+        note: `From ${local.agencies.length ? "the county's own closure list and " : ''}each state's traveler information system. Check it before sending people.${local.agencies.length ? ' Closures past their listed end date are left out.' : ''}`,
     };
 }
 
 // --- Evacuation zones -------------------------------------------------------
 
-type EvacFeed = { publisher: string; url: string; layer: number; where: string; status_field: string; name_field: string };
+type EvacFeed = { publisher: string; url: string; layer: number; where: string; status_field: string; name_field: string; /** Read from the agency (LOCAL), not from a catalog */ local?: Local };
 /** "also" lists more feeds for the same state: they carry orders the first one may not have */
 type EvacSource = EvacFeed & { id: string; title: string; st: string; kind: string; refresh_min?: number; bounds?: number[]; also?: EvacFeed[] };
 
@@ -1134,11 +1368,24 @@ function zoneTime(a: Record<string, unknown>): number {
 }
 
 async function evacZones(ctx: Ctx): Promise<Body> {
-    const cat = await fetchKept(CATALOG.evac, { fresh: DAY });
-    expect(cat && cat.format === 1 && Array.isArray(cat.sources), 'evacuation catalog');
-    const sources = (cat.sources as EvacSource[]).filter((s) => s && s.url && s.st);
+    const locals = localSources(ctx).filter((l) => l.evac);
+    let cat: { format?: number; sources?: unknown } | null = null;
+    let noCatalog = false;
+    try {
+        cat = await fetchKept(CATALOG.evac, { fresh: DAY });
+        expect(cat && cat.format === 1 && Array.isArray(cat.sources), 'evacuation catalog');
+    } catch (err) {
+        // With a local feed, a missing catalog costs only the catalog's part
+        if (!locals.length) throw err;
+        noCatalog = true;
+    }
+    const sources = (noCatalog ? [] : cat!.sources as EvacSource[]).filter((s) => s && s.url && s.st);
     const states = [...new Set(ctx.counties.map((c) => c.state))];
     const jobs: { src: EvacSource; feed: EvacFeed; where: string }[] = [];
+    for (const l of locals) {
+        const feed: EvacFeed = { publisher: l.agency, url: l.evac!, layer: 0, where: "publicview = 'Yes' AND activeincid = 'Yes'", status_field: 'evactype', name_field: 'incidentnm', local: l };
+        jobs.push({ src: { ...feed, id: l.county, title: l.agency, st: l.st, kind: 'live' }, feed, where: feed.where });
+    }
     for (const st of states) {
         const own = sources.filter((s) => s.st === st && (!Array.isArray(s.bounds) || s.bounds.length !== 4
             // Catalog bounds are [south, west, north, east]
@@ -1154,7 +1401,7 @@ async function evacZones(ctx: Ctx): Promise<Body> {
     if (!jobs.length) return {};
     const answers = await Promise.allSettled(jobs.map(async ({ src, feed, where }) => {
         const relay = isRelay(feed);
-        const params = new URLSearchParams({ f: 'json', where, outFields: '*', returnGeometry: 'true', outSR: '4326' });
+        const params = new URLSearchParams({ f: 'json', where, outFields: feed.local ? 'incidentnm,zonename,evactype,startdate,enddate,activeincid,EditDate' : '*', returnGeometry: 'true', outSR: '4326' });
         // Only public agency services get the area: the relay takes nothing but the state
         if (!relay) for (const [k, v] of Object.entries({ geometry: ctx.bbox.join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' })) params.set(k, v);
         const live = src.kind === 'live';
@@ -1163,9 +1410,10 @@ async function evacZones(ctx: Ctx): Promise<Body> {
         return { features: json.features as Feature[], cut: json.exceededTransferLimit === true };
     }));
     if (answers.every((a) => a.status === 'rejected')) throw new Error('No evacuation source answered');
+    const direct = new Set(locals.map((l) => l.agency));
     const orders: Line[] = [];
     const quiet: Line[] = [];
-    const missing: string[] = [];
+    const missing: string[] = noCatalog ? ['The Sit Rep catalog'] : [];
     const shapes: Shape[] = [];
     const publishers = new Set<string>();
     /** Zones already listed from an earlier feed, and whether that one had them under an order */
@@ -1185,8 +1433,10 @@ async function evacZones(ctx: Ctx): Promise<Body> {
         for (const f of answer.value.features) {
             if (!f.geometry?.rings?.length || !ringsTouch(f.geometry.rings, ctx.rings)) continue;
             const a = f.attributes;
-            const id = str(a[feed.name_field]);
-            const raw = feed.status_field ? str(a[feed.status_field]) : '';
+            if (feed.local && (notNow(a, 'startdate', 'enddate') || pos(a.startdate) > Date.now() || isTest(a.incidentnm))) continue;
+            const id = feed.local ? [str(a.incidentnm), str(a.zonename)].filter(Boolean).join(' ') : str(a[feed.name_field]);
+            const given = feed.status_field ? str(a[feed.status_field]) : '';
+            const raw = feed.local ? EVAC_TYPES[given] || given : given;
             const status = /^[123]$/.test(raw) ? (src.st === 'OR' ? OREGON_LEVELS[Number(raw)] : `Level ${raw}`) : raw || 'Status not given';
             const active = live && !/^normal|^none$|^lifted|^clear|^all clear/i.test(status);
             const key = shortZone(id);
@@ -1227,7 +1477,7 @@ async function evacZones(ctx: Ctx): Promise<Body> {
     return {
         lines, shapes,
         none: jobs.some((j) => j.src.st !== 'US' && j.src.kind === 'live') ? 'No evacuation orders or zones in the feeds for this area' : '',
-        source: `${[...publishers].join(', ') || 'Agency evacuation zones'}, ${VIA}`,
+        source: [...direct, `${[...publishers].filter((p) => !direct.has(p)).join(', ') || 'Agency evacuation zones'}, ${VIA}`].join('; '),
         note: ['Orders come from the issuing agency. Confirm with them before acting.', old ? 'An order that has not changed for a long time may be over.' : ''].filter(Boolean).join(' '),
     };
 }
@@ -1388,7 +1638,7 @@ async function centers(ctx: Ctx): Promise<Body> {
     return { lines, places, source: `${[...new Set(feeds.map((f) => str(f.agency)))].join(', ')}, ${VIA}`, note: [...new Set(notes)].join(' ') };
 }
 
-type Def = { id: string; title: string; source: string; none: string; run: (ctx: Ctx) => Promise<Body> };
+type Def = { id: string; title: string; source: string; none: string; run: (ctx: Ctx) => Promise<Body>; /** Leave the section out where this is false */ when?: (ctx: Ctx) => boolean };
 
 const SECTIONS: Def[] = [
     { id: 'jurisdiction', title: 'Jurisdiction', source: 'US Census Bureau', none: 'No county found here', run: jurisdiction },
@@ -1396,6 +1646,7 @@ const SECTIONS: Def[] = [
     { id: 'weather', title: 'Weather and daylight', source: 'National Weather Service', none: 'No forecast here', run: weather },
     { id: 'evac', title: 'Evacuation zones', source: `Agency evacuation zones, ${VIA}`, none: 'No evacuation zones published here', run: evacZones },
     { id: 'roads', title: 'Road incidents', source: `State traveler information, ${VIA}`, none: 'No road incidents reported here', run: roads },
+    { id: 'shelters', title: 'Shelters and supply points', source: 'County or city emergency management', none: 'None listed as open', run: shelters, when: (ctx) => localSources(ctx).some((l) => l.resources) },
     { id: 'calls', title: 'Calls for service', source: 'Agency call feeds listed by Sit Rep catalogs (TAKWERX)', none: 'No calls in the feed here', run: calls },
     { id: 'tfrs', title: 'Flight restrictions', source: 'FAA', none: 'No temporary flight restrictions here', run: tfrs },
     { id: 'airspace', title: 'Airspace', source: `FAA data, ${VIA}`, none: 'No special airspace here', run: airspace },
@@ -1406,6 +1657,7 @@ const SECTIONS: Def[] = [
     { id: 'facilities', title: 'Stations, jails and schools', source: 'USGS National Map', none: 'None on record here', run: facilities },
     { id: 'supplies', title: 'Supplies and services', source: `Overture Maps places, ${VIA}`, none: 'None on record here', run: supplies },
     { id: 'centers', title: 'Cooling and warming centers', source: `City center lists, ${VIA}`, none: 'No center lists published here', run: centers },
+    { id: 'local', title: 'Local resources', source: 'County and city maps', none: 'None on record here', run: localResources, when: (ctx) => localSources(ctx).some((l) => l.reference?.length) },
     { id: 'flood', title: 'Flood zones', source: 'FEMA, through Esri', none: 'Not mapped here', run: flood },
     { id: 'dams', title: 'Dams', source: 'US Army Corps of Engineers', none: 'No dams on record here', run: dams },
     { id: 'power', title: 'Power plants', source: 'US Energy Information Administration', none: 'No power plants on record here', run: power },
@@ -1477,7 +1729,7 @@ export async function buildReport(area: Area, onTiming?: (id: string, ms: number
     if (!counties.length) throw new AreaError('This area is outside the United States');
 
     const ctx: Ctx = { rings, bbox, center, sqmi, counties };
-    const sections = await Promise.all(SECTIONS.map(async (def): Promise<Section> => {
+    const sections = await Promise.all(SECTIONS.filter((def) => !def.when || def.when(ctx)).map(async (def): Promise<Section> => {
         const base = { id: def.id, title: def.title, source: def.source, lines: [], places: [], shapes: [] };
         try {
             const start = Date.now();
