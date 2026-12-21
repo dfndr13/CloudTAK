@@ -104,17 +104,7 @@
         "query": false,
         "res": true
     },
-    "GET /config": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "PATCH /chatroom/:chatroom/message/:message": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "PUT /config": {
         "body": true,
         "query": false,
         "res": true
@@ -124,13 +114,23 @@
         "query": false,
         "res": true
     },
-    "GET /config/display": {
-        "body": false,
+    "PUT /chatroom/:chatroom/message/:message/reaction": {
+        "body": true,
         "query": false,
         "res": true
     },
-    "PUT /chatroom/:chatroom/message/:message/reaction": {
+    "GET /config": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "PUT /config": {
         "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /config/display": {
+        "body": false,
         "query": false,
         "res": true
     },
@@ -364,11 +364,6 @@
         "query": false,
         "res": true
     },
-    "POST /connection/:connectionid/submit": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
     "PATCH /connection/:connectionid/layer/:layerid/outgoing": {
         "body": true,
         "query": false,
@@ -397,6 +392,11 @@
     "DELETE /connection/:connectionid/layer/:layerid": {
         "body": false,
         "query": false,
+        "res": true
+    },
+    "POST /connection/:connectionid/submit": {
+        "body": true,
+        "query": true,
         "res": true
     },
     "GET /connection/:connectionid/token": {
@@ -489,33 +489,33 @@
         "query": false,
         "res": true
     },
-    "GET /core/device": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "GET /connection/:connectionid/auth": {
         "body": false,
         "query": true,
         "res": false
-    },
-    "GET /core/device/:device": {
-        "body": false,
-        "query": false,
-        "res": true
     },
     "POST /connection/:connectionid/refresh": {
         "body": false,
         "query": false,
         "res": true
     },
-    "POST /core/device": {
-        "body": true,
+    "DELETE /connection/:connectionid": {
+        "body": false,
         "query": false,
         "res": true
     },
-    "DELETE /connection/:connectionid": {
+    "GET /core/device": {
         "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /core/device/:device": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /core/device": {
+        "body": true,
         "query": false,
         "res": true
     },
@@ -624,22 +624,37 @@
         "query": false,
         "res": true
     },
-    "GET /core/event/:event/effect": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "PATCH /board/event/:placement": {
         "body": true,
         "query": false,
         "res": true
     },
-    "GET /core/event/:event/effect/:effect": {
+    "DELETE /board/event/:placement": {
         "body": false,
         "query": false,
         "res": true
     },
-    "DELETE /board/event/:placement": {
+    "GET /board/:board": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PATCH /board/:board": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /board/:board": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /core/event/:event/effect": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /core/event/:event/effect/:effect": {
         "body": false,
         "query": false,
         "res": true
@@ -649,27 +664,12 @@
         "query": false,
         "res": true
     },
-    "GET /board/:board": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
     "PATCH /core/event/:event/effect/:effect": {
         "body": true,
         "query": false,
         "res": true
     },
-    "PATCH /board/:board": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
     "DELETE /core/event/:event/effect/:effect": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "DELETE /board/:board": {
         "body": false,
         "query": false,
         "res": true
@@ -839,11 +839,6 @@
         "query": true,
         "res": true
     },
-    "GET /geofence": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
     "DELETE /esri/server/layer": {
         "body": false,
         "query": true,
@@ -852,6 +847,11 @@
     "GET /esri/server/layer": {
         "body": false,
         "query": true,
+        "res": true
+    },
+    "GET /geofence": {
+        "body": false,
+        "query": false,
         "res": true
     },
     "GET /import": {
@@ -894,23 +894,23 @@
         "query": false,
         "res": true
     },
-    "GET /integration": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "POST /import/:import/retry": {
         "body": false,
         "query": false,
         "res": true
     },
-    "POST /integration": {
-        "body": true,
+    "DELETE /import/:import": {
+        "body": false,
         "query": false,
         "res": true
     },
-    "DELETE /import/:import": {
+    "GET /integration": {
         "body": false,
+        "query": true,
+        "res": true
+    },
+    "POST /integration": {
+        "body": true,
         "query": false,
         "res": true
     },
@@ -944,22 +944,22 @@
         "query": false,
         "res": true
     },
-    "GET /layer": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "PATCH /integration/:integrationid": {
         "body": true,
         "query": false,
         "res": true
     },
-    "GET /data/:dataid": {
+    "GET /integration/:integrationid/readme": {
         "body": false,
         "query": false,
         "res": true
     },
-    "GET /integration/:integrationid/readme": {
+    "GET /layer": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /data/:dataid": {
         "body": false,
         "query": false,
         "res": true
@@ -1179,17 +1179,7 @@
         "query": false,
         "res": true
     },
-    "POST /marti/package": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
     "PATCH /marti/missions/:guid": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "PUT /marti/package": {
         "body": true,
         "query": false,
         "res": true
@@ -1199,39 +1189,19 @@
         "query": true,
         "res": true
     },
-    "GET /marti/package": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "GET /marti/missions/:guid/archive": {
         "body": false,
         "query": true,
         "res": false
-    },
-    "GET /marti/package/:uid": {
-        "body": false,
-        "query": false,
-        "res": true
     },
     "GET /marti/missions/:guid/role": {
         "body": false,
         "query": false,
         "res": true
     },
-    "PATCH /marti/package/:uid": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
     "GET /marti/missions/:guid/subscriptions": {
         "body": false,
         "query": false,
-        "res": true
-    },
-    "DELETE /marti/package/:uid": {
-        "body": false,
-        "query": true,
         "res": true
     },
     "GET /marti/missions/:guid/subscriptions/roles": {
@@ -1244,17 +1214,7 @@
         "query": false,
         "res": true
     },
-    "GET /marti/subscription": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "GET /marti/missions/:guid/contacts": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /marti/subscription/:clientuid": {
         "body": false,
         "query": false,
         "res": true
@@ -1289,12 +1249,52 @@
         "query": true,
         "res": true
     },
-    "GET /marti/video": {
+    "DELETE /marti/missions/:guid/user": {
         "body": false,
         "query": true,
         "res": true
     },
-    "DELETE /marti/missions/:guid/user": {
+    "POST /marti/package": {
+        "body": true,
+        "query": true,
+        "res": true
+    },
+    "PUT /marti/package": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /marti/package": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /marti/package/:uid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PATCH /marti/package/:uid": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /marti/package/:uid": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /marti/subscription": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /marti/subscription/:clientuid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /marti/video": {
         "body": false,
         "query": true,
         "res": true
@@ -1414,247 +1414,7 @@
         "query": false,
         "res": true
     },
-    "GET /plugin/air-aware/pack/:pack/manifest": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
     "DELETE /template/mission/:mission/palette/:feature": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/pack/:pack/tile/:key": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/pack/:pack/file/:file": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/tfr": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/tfr/:id": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/sfra": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/air-aware/metar": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /area-report/search": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /area-report/area/:id": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /area-report": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /cam-depot/states": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /cam-depot/sync": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /cam-depot/cameras": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/search": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/status": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /cam-depot/still/:camera.jpg": {
-        "body": false,
-        "query": false,
-        "res": false
-    },
-    "GET /livewx/lightning": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /livewx/proxy": {
-        "body": false,
-        "query": true,
-        "res": false
-    },
-    "GET /simtak/scenarios": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /simtak/scenarios/:scenario": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/own/check": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/own/copy": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/staging": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /simtak/channels": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /simtak/exercise": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/exercise": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /simtak/timeline": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/limits": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/speed": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/jump": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/alert": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /simtak/order": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /takcad/geocode": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "POST /simtak/exercise/:command": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /takcad/geocode/reverse": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "DELETE /simtak/exercise": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /marti/plugins/takcad/submit": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "POST /marti/plugins/takcad/submit": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
-    "PUT /marti/plugins/takcad/submit/result": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
-    "DELETE /marti/plugins/takcad/submit": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/states": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/categories": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/status": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /plugin/terrain-data-downloader/plan": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /plugin/terrain-data-downloader/job": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/job": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /plugin/terrain-data-downloader/job/:jobid": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "DELETE /plugin/terrain-data-downloader/job/:jobid": {
         "body": false,
         "query": false,
         "res": true
@@ -1699,22 +1459,22 @@
         "query": false,
         "res": true
     },
-    "GET /profile/asset": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
     "PUT /plugin/:plugin/settings/:key": {
         "body": true,
         "query": false,
         "res": true
     },
-    "DELETE /profile/asset/:asset": {
+    "DELETE /plugin/:plugin/settings/:key": {
         "body": false,
         "query": false,
         "res": true
     },
-    "DELETE /plugin/:plugin/settings/:key": {
+    "GET /profile/asset": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "DELETE /profile/asset/:asset": {
         "body": false,
         "query": false,
         "res": true
@@ -1989,11 +1749,6 @@
         "query": false,
         "res": true
     },
-    "GET /scope": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
     "GET /scim/v2/Groups": {
         "body": false,
         "query": true,
@@ -2028,6 +1783,11 @@
         "body": false,
         "query": false,
         "res": false
+    },
+    "GET /scope": {
+        "body": false,
+        "query": false,
+        "res": true
     },
     "GET /server/injector": {
         "body": false,
@@ -2209,6 +1969,256 @@
         "query": false,
         "res": false
     },
+    "GET /search": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/sun": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/magnetic": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/weather": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/reverse": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/reverse/:longitude/:latitude/elevation": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/route": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/forward": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /search/suggest": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /iconset": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "POST /iconset": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "PATCH /iconset/:iconset": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /iconset/:iconset": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "POST /iconset/:iconset/regen": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "DELETE /iconset/:iconset": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /iconset/:iconset/icon": {
+        "body": true,
+        "query": true,
+        "res": true
+    },
+    "GET /icon": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /iconset/:iconset/icon/:icon": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PATCH /iconset/:iconset/icon/:icon": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "DELETE /iconset/:iconset/icon/:icon": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /iconset/:iconset/sprite{:size}.json": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /iconset/:iconset/sprite{:size}.png": {
+        "body": false,
+        "query": true,
+        "res": false
+    },
+    "GET /plugin/air-aware/pack/:pack/manifest": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/pack/:pack/tile/:key": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/pack/:pack/file/:file": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/tfr": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/tfr/:id": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/air-aware/metar": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/states": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /cam-depot/sync": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /cam-depot/cameras": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/search": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/status": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /cam-depot/still/:camera.jpg": {
+        "body": false,
+        "query": false,
+        "res": false
+    },
+    "GET /livewx/lightning": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /livewx/proxy": {
+        "body": false,
+        "query": true,
+        "res": false
+    },
+    "GET /takcad/geocode": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /takcad/geocode/reverse": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /marti/plugins/takcad/submit": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "POST /marti/plugins/takcad/submit": {
+        "body": true,
+        "query": true,
+        "res": true
+    },
+    "PUT /marti/plugins/takcad/submit/result": {
+        "body": true,
+        "query": true,
+        "res": true
+    },
+    "DELETE /marti/plugins/takcad/submit": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/states": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/categories": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/status": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /plugin/terrain-data-downloader/plan": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /plugin/terrain-data-downloader/job": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/job": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /plugin/terrain-data-downloader/job/:jobid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "DELETE /plugin/terrain-data-downloader/job/:jobid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
     "GET /simulator/units": {
         "body": false,
         "query": false,
@@ -2220,6 +2230,31 @@
         "res": true
     },
     "DELETE /simulator/units/:uid": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /sidebar-config": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "PUT /sidebar-config": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /sidebar-config/push": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /dispatcher/access": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /dispatcher/groups": {
         "body": false,
         "query": false,
         "res": true
@@ -2299,141 +2334,6 @@
         "query": true,
         "res": true
     },
-    "GET /sidebar-config": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "PUT /sidebar-config": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "POST /sidebar-config/push": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /iconset": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "POST /iconset": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "PATCH /iconset/:iconset": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "GET /iconset/:iconset": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "POST /iconset/:iconset/regen": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "DELETE /iconset/:iconset": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "POST /iconset/:iconset/icon": {
-        "body": true,
-        "query": true,
-        "res": true
-    },
-    "GET /icon": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /iconset/:iconset/icon/:icon": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "PATCH /iconset/:iconset/icon/:icon": {
-        "body": true,
-        "query": false,
-        "res": true
-    },
-    "DELETE /iconset/:iconset/icon/:icon": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /iconset/:iconset/sprite{:size}.json": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /iconset/:iconset/sprite{:size}.png": {
-        "body": false,
-        "query": true,
-        "res": false
-    },
-    "GET /search": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/sun": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/magnetic": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/weather": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/reverse": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/reverse/:longitude/:latitude/elevation": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/route": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/forward": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /search/suggest": {
-        "body": false,
-        "query": true,
-        "res": true
-    },
-    "GET /dispatcher/access": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
-    "GET /dispatcher/groups": {
-        "body": false,
-        "query": false,
-        "res": true
-    },
     "GET /dispatcher/settings": {
         "body": false,
         "query": false,
@@ -2509,6 +2409,11 @@
         "query": false,
         "res": true
     },
+    "GET /plugin/air-aware/sfra": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
     "GET /replay/status": {
         "body": false,
         "query": false,
@@ -2517,11 +2422,6 @@
     "GET /replay/shapes": {
         "body": false,
         "query": true,
-        "res": true
-    },
-    "POST /replay/v1/convert": {
-        "body": true,
-        "query": false,
         "res": true
     },
     "GET /replay/mission-uids": {
@@ -2560,6 +2460,106 @@
         "res": true
     },
     "PUT /replay/settings": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/scenarios": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/scenarios/:scenario": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/channels": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/exercise": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/exercise": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/exercise/:command": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "DELETE /simtak/exercise": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/staging": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /simtak/timeline": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/limits": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/own/check": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/own/copy": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/speed": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/alert": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/order": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /simtak/jump": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "GET /area-report/search": {
+        "body": false,
+        "query": true,
+        "res": true
+    },
+    "GET /area-report/area/:id": {
+        "body": false,
+        "query": false,
+        "res": true
+    },
+    "POST /area-report": {
+        "body": true,
+        "query": false,
+        "res": true
+    },
+    "POST /replay/v1/convert": {
         "body": true,
         "query": false,
         "res": true
