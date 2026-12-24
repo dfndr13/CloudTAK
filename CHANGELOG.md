@@ -24,6 +24,9 @@
 
 ### Pending Release
 
+- :arrow_up: Merge upstream v14.21.2 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins, location search, hover boxes)
+- :arrow_up: Cam Depot 1.2.4, Sit Rep 0.3.1 and SimTAK 0.11.1
+- :lock: The built-in plugins' routes declare their `security`, which CloudTAK v14.21.1 and later needs to start
 - :arrow_up: Merge upstream v14.17.0 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins, location-search packs in SearchBox); Cam Depot 1.2.2
 - :arrow_up: Merge upstream v14.13.1 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins; location-search packs re-added to upstream's new SearchBox flow; upstream's service-worker version check replaces the fork's)
 - :arrow_up: Merge upstream v14.10.0 into the fork (fork changes kept: media URL split incl. `media::public::url` now in `api/common/defaults.ts`, media-infra pinned at v9.12.1 with its patches, plugins)
@@ -40,6 +43,129 @@
 - :bug: Fix repeated HLS session churn during EUD video playback - `VideoPlayer.vue` now tries resuming the existing session before forcing a full stream restart on a buffering stall, instead of forcing MediaMTX to mint a brand-new session (and restart its muxer) on every stall
 - :bug: Fix double-posted `Feature_Archived_Removed` worker message when deleting an archived CONNECTION-origin feature
 - :bug: Ensure the Media Server admin config UI keeps the legacy `media::url` key in sync with `media::public_url` when saved, instead of leaving it stale
+
+### v14.21.2 - 2026-12-23
+
+- :bug: An initial Server configuration request that was still waiting on the TAK Server when another request finished configuration could complete and create a System Admin - it is now refused once the Server is configured - Credit @beartester34 - BTY-2026-12-23-Stale-Task-Server-Setup-Takeover
+
+### v14.21.1 - 2026-12-23
+
+- :bug: An API task started before the Server was configured accepted the initial Server configuration without a login and created a System Admin - `GET` & `PATCH /api/server` now reload the Server from the database while a task holds an unconfigured record - Credit @beartester34 - BTY-2026-12-23-Stale-Task-Server-Setup-Takeover
+- :bug: An Agency Admin could read, edit, take ownership of or delete the private Basemap of any user - a private Basemap is now limited to its owner and System Admins, including its tiles and adding it to a Data Package - Credit @beartester34
+- :bug: An Agency Admin could read or delete the private Iconset of any user - a private Iconset is now limited to its owner and System Admins - Credit @beartester34
+- :bug: The Video Lease list returned Leases assigned to a Channel that were not shared, including their stream credentials - the list now only returns Leases of other users when they are shared with a Channel the user is a member of - Credit @beartester34
+- :bug: Sign in with SSO & Renew with SSO show a "Redirecting to SSO..." spinner while the browser waits for the Identity Provider - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2199
+
+### v14.21.0 - 2026-12-23
+
+- :bug: A read-only member of a Channel could change its Event Boards, share Events & Devices with it and edit Events shared with it - changing these now requires being able to send to the Channel - Credit @beartester34
+- :bug: Core Forms, Profile Files, Video Leases and Data Package updates accepted any Channel - a Channel can now only be assigned by a member that can send to it
+- :bug: A shared Video Lease can only be changed by members that can send to its Channel
+- :bug: Connections can only share Events & Devices with Channels they can send to, including Layer Mapping and submitted Channels
+- :bug: A write-only member of a Channel no longer sees the Boards, Events, Devices, Forms and files shared with it
+- :rocket: The hub keeps every Channel of a pooled connection, active or not, with `READ`, `WRITE` or `BOTH` access - the hub route is now `/connection/channel`
+- :white_check_mark: Tests for read-only, write-only and read-write Channel members
+
+### v14.20.4 - 2026-12-23
+
+- :bug: Every GDAL call on an uploaded file names its input format
+- :bug: The VRT, network and database drivers are skipped and GDAL URL loading is turned off for every command the worker runs
+- :bug: KML ground overlay images must sit inside the extracted folder and be PNG, JPEG, GTiff, GIF, BMP or WEBP
+
+### v14.20.3 - 2026-12-23
+
+- :bug: A file upload that is cut off before its closing boundary could stop the API - every multipart upload route now reads the request through a shared handler that returns a `400` to the sender - Credit @beartester34
+- :bug: Uploading an Attachment with a file name over 255 bytes could stop the API - the temporary file no longer uses the name provided by the client and is removed after every upload - Credit @beartester34
+
+### v14.20.2 - 2026-12-22
+
+- :bug: The image proxy endpoint could be used to craft an HTML response that would be executed by the browser - `POST /api/proxy` now refuses any request with a `Content-Type` not strictly of a supported image type - Credit @beartester34
+
+### v14.20.1 - 2026-12-22
+
+- :bug: A malformed WebSocket frame closes only the socket that sent it and no longer stops the API - https://github.com/dfpc-coe/CloudTAK/security/advisories/GHSA-4hvp-f69q-5w75
+- :bug: Core Form schemas can no longer crash or stall the API - `$async` schemas are refused and `pattern` keywords are evaluated in linear time with RE2, which does not support lookaround or backreferences - https://github.com/dfpc-coe/CloudTAK/security/advisories/GHSA-rw85-962x-wqc2
+- :bug: Sharing a Data Package uses only the file name of each Asset & attachment, so a name containing a path can no longer place the file outside the package
+- :arrow_up: Update `@tak-ps/node-cot@14.66.2` in the API, web app & Events task - Data Packages whose ZIP entries, Manifest or file names point outside of the package are refused, so an uploaded or imported package can no longer read or write files elsewhere on the server
+- :arrow_up: Update the Events, PMTiles & Retention tasks to `oxlint@1.99` & `oxlint-tsgolint@7.1`, adding `gcompat` to the Alpine images for the type-aware linter
+- :arrow_up: Generate the Plugin API docs with `typedoc-ts7`
+
+### v14.20.0 - 2026-12-22
+
+- :tada: Sign in with an OIDC Identity Provider (SSO) - the Authorization Code flow is implemented behind the existing `oidc::*` settings, where the `Sign in with SSO` button previously returned a 404 - https://github.com/dfpc-coe/CloudTAK/issues/661
+- :tada: An SSO login enrolls the user's TAK certificate with their Identity Provider access token, so SSO users need no TAK Server password - the TAK Server must be configured to trust the Identity Provider
+- :tada: SSO in the mobile app through the system browser, returning to the app by the `io.cloudtak.app://` URL scheme - requires the v14.20.0 native build, older builds continue to offer password login only
+- :tada: Users who signed in with SSO renew an expiring or revoked TAK certificate by signing in to the Identity Provider again instead of entering a password
+- :tada: Logout ends the Identity Provider session when the provider advertises an end session endpoint
+- :tada: Add `EnableOIDC` parameter (default `false`) which configures OIDC SSO on every start from the `cloudtak-oidc` secret of the `tak-authentik` stack
+- :rocket: Users are linked to their Identity Provider subject on their first SSO login and are matched by it from then on, so a changed email address no longer creates a second user - adds the `profile.oidc_sub` column
+- :rocket: Administrators can unlink the SSO identity of a user from the Admin User page, for a user that was recreated at the Identity Provider
+- :rocket: When SSO is enforced, System Administrators can still sign in with a username & password at `/login?local=true` - previously password login was disabled for everyone
+- :rocket: The SSO login never puts the session in a URL - the browser is returned with a one-time code that only the device that began the login can exchange
+- :white_check_mark: Add tests for the OIDC login, callback & exchange routes
+
+### v14.19.2 - 2026-12-21
+
+- :bug: Fix a bug where untyped polygon/linestrings in the ETL system would be assigned an `a-f-G` type
+- :bug: Switch COTAK logo to CloudTAK logo in Tauri App Build
+
+### v14.19.1 - 2026-12-21
+
+- :rocket: Store icons & sprites as bytes instead of Blobs in the browser database - WebKit slows every overwrite & delete in a database that contains Blobs, so saving features on iOS is significantly faster - https://github.com/dfpc-coe/CloudTAK/pull/2190
+- :rocket: Convert icons already stored as Blobs in the background after the icons are loaded
+- :bug: Opening the Features menu after the app sat idle no longer locks the map for several seconds - MilSym, SVG iconset & fallback icons are added to the map as ImageData, avoiding a synchronous GPU readback
+
+### v14.19.0 - 2026-12-20
+
+- :tada: Markers with an altitude are drawn at their height above the 3D terrain, with a line down to a marker on the ground below them - https://github.com/dfpc-coe/CloudTAK/pull/1704
+- :rocket: The radial menu opens on a marker at its drawn height instead of on the ground beneath it
+- :bug: The radial menu no longer opens at the clicked point and then jumps to the marker
+- :bug: Markers no longer disappear between zoom 9 and 11 when 3D terrain is on - a MapLibre 6.23.0 regression, fixed in the `@tak-ps/maplibre-gl` fork until it lands upstream
+- :arrow_up: Update `@tak-ps/xml-js@3` in the events task - a truncated KML or GPX file now fails the import instead of importing the part that parsed
+- :arrow_up: Update `@tak-ps/serverless-http@4` in the PMTiles task
+
+### v14.18.1 - 2026-12-20
+
+- :rocket: Add cache/freshness values for all base interfaces which can short circuit a network call - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2179
+- :rocket: Use the Browser Lock (I just learned about this!) to lock calls to sprites to avoid duplicates - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2180
+- :arrow_up: Update to additional Cap9 dependencies
+- :rocket: Add Fog support in MapLibre
+- :bug: A Data Sync opened from its stored copy is refreshed from TAK Server in the background and `Subscription.fetch()` stores what it fetched, so fields added since the copy was saved (ie: `defaultRole`) no longer stay empty - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2011
+
+### v14.18.0 - 2026-12-18
+
+- :bug: ATAK no longer warns that CloudTAK users run "an older version of the TAK platform" when their role is changed - ATAK decides this from the `takv` platform string, so CloudTAK announces `ATAK-CloudTAK`, and the `t-x-m-r` message TAK Server sends when an owner changes your role refreshes the role of the Data Sync - Closes: https://github.com/dfpc-coe/CloudTAK/issues/2006
+- :tada: Add CoreBlobs - files & pictures associated with a CoreEvent or CoreDevice, stored on S3 - via `/api/core/entity/:entity/blob`
+- :tada: Add Files tab to the CoreEvent & CoreDevice sidebars
+- :rocket: Add `blob` retention task to remove files left behind by deleted CoreEvents & CoreDevices
+- :tada: Prompt signed in users to renew an expiring, expired or revoked TAK certificate from a modal without leaving the map
+- :tada: Add `GET /api/login/certificate` & `POST /api/login/certificate` to check & renew the TAK certificate of the current login session
+- :rocket: Move the login form into a standalone `LoginBox` component shared by the login page & the certificate renewal modal
+- :rocket: Match the login box & startup loading screen to the surface of the map loading modal & menu sidebars
+- :bug: Reconnect every open client of a user after their certificate is regenerated
+- :rocket: Show the active streaming protocol, WebRTC or HLS, as a badge on the video player
+- :rocket: Redesign the radial menu to match the sidebar theme with labeled actions, keyboard navigation & a Transform submenu (previously Geometry) that opens as an outer arc, or replaces the ring on mobile
+- :rocket: Keep the radial menu on screen when opened near the edge of the map
+- :rocket: Match the width of the multiple feature select menu to the radial menu
+- :bug: Limit the height of the multiple feature select menu & scroll additional features to prevent it running off the screen
+- :bug: Fix scrolling changing the selected radial menu action
+- :bug: Fix radial menu closing when right-clicking a new location while it is already open
+
+### v14.17.4 - 2026-12-16
+
+- :bug: Ensure applied iconset is displayed in CoreEvent sidebar
+
+### v14.17.3 - 2026-12-15
+
+- :bug: Fix overlay re-ordering failing on databases where `profile_overlays.id` is a `bigint`
+
+### v14.17.2 - 2026-12-14
+
+- :bug: Fix package-lock sync issue
+
+### v14.17.1 - 2026-12-14
+
+- :rocket: Add Preliminary support for signed OSX binaries for submission to App Store Connect
 
 ### v14.17.0 - 2026-12-12
  

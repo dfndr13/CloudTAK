@@ -7,3 +7,4 @@ plugins/*
 .capgo-credentials.json
 android/app/google-services.json
 !plugins/area-report/
+.macos-credentials.json

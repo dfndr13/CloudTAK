@@ -6,8 +6,11 @@ import type { Connection } from '../../../common/schema.js';
 import type { InferSelectModel } from 'drizzle-orm';
 import type { GeofenceStatus } from '../connection-geofence.js';
 import type { HubClient, ConnStatus, PoolSummary, PresenceMap, SubmitCotsRequest } from '../../../common/hub/index.js';
+import type { Channel } from '../../../common/control/tak-channels.js';
 import type ConfigStateful from '../../config.js';
 import { toSecondary } from '../location-arbiter.js';
+import ConnectionControl from '../../../common/control/connection.js';
+import ProfileControl from '../../../common/control/profile.js';
 
 export default class LocalHub implements HubClient {
     config: ConfigStateful;
@@ -24,7 +27,7 @@ export default class LocalHub implements HubClient {
 
         let connection: InferSelectModel<typeof Connection> | undefined;
         try {
-            connection = await this.config.models.Connection.from(id);
+            connection = await ConnectionControl.fromUnchecked(this.config, id);
         } catch (err) {
             if (err instanceof Error && 'status' in err && err.status === 404) {
                 connection = undefined;
@@ -50,6 +53,11 @@ export default class LocalHub implements HubClient {
 
     async profileSync(username: string): Promise<void> {
         this.config.conns.delete(username);
+
+        // Open sockets are bound to the dropped connection - clients reconnect to the new one
+        for (const client of [...(this.config.wsClients.get(username) || [])]) {
+            client.ws.close(1000, 'Certificate Changed');
+        }
     }
 
     async connectionStatus(ids: Array<number | string>): Promise<Record<string, ConnStatus>> {
@@ -62,11 +70,11 @@ export default class LocalHub implements HubClient {
         return statuses;
     }
 
-    async connectionChannels(id: number | string): Promise<number[] | null> {
+    async connectionChannels(id: number | string): Promise<Channel[] | null> {
         const client = this.config.conns.get(id);
         if (!client || !client.ready || !client.channelsLoaded) return null;
 
-        return [...client.channels];
+        return [...client.channels.values()];
     }
 
     async connectionSummary(): Promise<PoolSummary> {
@@ -80,7 +88,7 @@ export default class LocalHub implements HubClient {
     }
 
     async serverRefresh(opts: { refreshAll?: boolean } = {}): Promise<ConnStatus> {
-        this.config.server = await this.config.models.Server.from(this.config.server.id);
+        await this.config.serverReload();
 
         if (opts.refreshAll) {
             await this.config.conns.refresh();
@@ -122,7 +130,7 @@ export default class LocalHub implements HubClient {
         let client = this.config.conns.get(req.connection);
 
         if (req.ensureProfile && typeof req.connection === 'string') {
-            const profile = await this.config.models.Profile.from(req.connection);
+            const profile = await new ProfileControl(this.config).fromUnchecked(req.connection);
 
             if (!profile.auth || !profile.auth.cert || !profile.auth.key) {
                 throw new Err(400, null, 'Profile auth certificate not configured');

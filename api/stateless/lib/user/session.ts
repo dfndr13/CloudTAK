@@ -4,29 +4,34 @@ import Err from '@openaddresses/batch-error';
 import { Type } from '@sinclair/typebox';
 import type { InferSelectModel } from 'drizzle-orm';
 import { UAParser } from 'ua-parser-js';
-import { AuthUserAccess, accessFor, type AnyRequest } from '../../../common/auth.js';
+import { AuthUserAccessType, accessFor, type AuthUserAccess, type AnyRequest } from '../../../common/auth.js';
 import type { Profile } from '../../../common/schema.js';
 import type ConfigStateless from '../../config.js';
 import type Config from '../../../common/config.js';
 import type { HubClient } from '../../../common/hub/index.js';
 import Provider from '../provider.js';
+import ProfileControl from '../../../common/control/profile.js';
 
 // Accepting the previous refresh token this soon after a rotation is a lost
 // race between two tabs, not a replay - reject it without revoking the session
 const ROTATION_GRACE_MS = 60 * 1000;
 
-export const LoginResponse = Type.Object({
-    token: Type.String(),
-    refresh: Type.String({ description: 'Opaque token for POST /login/refresh - each use extends the session by the configured refresh lifetime' }),
-    access: Type.Enum(AuthUserAccess),
-    email: Type.String(),
-    session: Type.String(),
+export const CertificateStatusResponse = Type.Object({
     certRenewalRequired: Type.Optional(Type.Boolean({
-        description: 'The stored TAK certificate is missing, revoked, expired or about to expire - the client should collect a password and call POST /login to regenerate it',
+        description: 'The stored TAK certificate is missing, revoked, expired or about to expire - the client should collect a password and call POST /login/certificate to regenerate it',
     })),
     certExpired: Type.Optional(Type.Boolean({
         description: 'The stored TAK certificate is unusable (missing, revoked or expired) - renewal cannot be skipped',
     })),
+});
+
+export const LoginResponse = Type.Object({
+    token: Type.String(),
+    refresh: Type.String({ description: 'Opaque token for POST /login/refresh - each use extends the session by the configured refresh lifetime' }),
+    access: AuthUserAccessType,
+    email: Type.String(),
+    session: Type.String(),
+    ...CertificateStatusResponse.properties,
 });
 
 export type LoginResponseType = {
@@ -142,7 +147,7 @@ export async function refreshSession(
         throw new Err(401, null, 'Session has expired');
     }
 
-    const profile = await config.models.Profile.from(session.username);
+    const profile = await new ProfileControl(config).fromUnchecked(session.username);
     if (profile.disabled) throw new Err(401, null, 'User is disabled');
 
     const hours = await expiries(config);
@@ -163,6 +168,38 @@ export async function refreshSession(
         refresh: next,
         ...await certificateStatus(config, profile),
     };
+}
+
+/**
+ * Stamp a login on the Profile, refreshing it from the external User
+ * Provider when one is configured
+ */
+export async function recordLogin(
+    config: ConfigStateless,
+    username: string,
+): Promise<InferSelectModel<typeof Profile>> {
+    let provided = {};
+
+    const cotak = config.user?.get('cotak');
+    if (cotak && cotak.configured) {
+        try {
+            // `phone` is stored as a profile setting rather than a Profile column
+            const { phone, ...profile } = await cotak.login(username);
+
+            if (phone !== undefined) {
+                await config.models.ProfileConfig.commit(username, { 'tak::phone': String(phone ?? '') });
+            }
+
+            provided = profile;
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    return await config.models.Profile.commit(username, {
+        ...provided,
+        last_login: new Date().toISOString(),
+    });
 }
 
 /**

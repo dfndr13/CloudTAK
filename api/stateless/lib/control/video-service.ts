@@ -9,6 +9,7 @@ import { VideoLeaseResponse } from '../../../common/types.js';
 import { VideoLease_SourceType } from '../../../common/enums.js';
 import { fetch, isSafeUrl } from '@tak-ps/node-safeurl';
 import TAKServerControl from '../../../common/control/takserver.js';
+import { userChannelList, connectionChannelList, ensureWriteChannelNames, readableNames, writableNames } from '../../../common/control/tak-channels.js';
 
 export enum ProtocolPopulation {
     TEMPLATE,
@@ -574,6 +575,7 @@ export default class VideoServiceControl {
         share: boolean;
         channel?: string | null;
         proxy?: string | null;
+        admin?: boolean;
     }): Promise<Static<typeof VideoLeaseResponse>> {
         const video = await this.settings();
         if (!video.configured) throw new Err(400, null, 'Media Integration is not configured');
@@ -586,6 +588,29 @@ export default class VideoServiceControl {
             throw new Err(400, null, 'Channel must be set when share is true');
         } else if (opts.publish && !opts.channel) {
             throw new Err(400, null, 'Channel must be set when publish is true');
+        }
+
+        if (opts.channel) await this.ensureWrite(opts.channel, opts);
+
+        let hls = false;
+        if (opts.proxy) {
+            const { proxy, allow } = await this.ensureProxy(opts.proxy, video.url!);
+            hls = ['http:', 'https:'].includes(proxy.protocol);
+
+            if (hls) {
+                let res;
+                try {
+                    res = await fetch(proxy, { safeUrlAllow: allow });
+                } catch (err) {
+                    throw new Err(500, err instanceof Error ? err : new Error(String(err)), 'Failed to generate proxy stream');
+                }
+
+                if (res.status === 404) {
+                    throw new Err(400, null, 'External Video Server reports Video Stream not found');
+                } else if (!res.ok) {
+                    throw new Err(res.status, null, `External Video Server failed stream video - HTTP Error ${res.status}, ${await res.text()}`);
+                }
+            }
         }
 
         let lease = await this.config.models.VideoLease.generate({
@@ -635,76 +660,14 @@ export default class VideoServiceControl {
             }
         }
 
-        if (lease.proxy) {
-            try {
-                // Only the media server's internal hostname is implicitly trusted, so a
-                // lease.proxy source that points back at our own media server is
-                // permitted; the public-facing hostname is NOT automatically trusted -
-                // operators must explicitly add it (or any other hostname) via the
-                // media::proxy::allow config if proxying through it should be allowed
-                const proxyAllow = [
-                    new URL(video.url!).hostname,
-                    ...(await this.config.models.Setting.typed('media::proxy::allow', [])).value,
-                ];
-
-                const proxy = new URL(lease.proxy);
-
-                if (!ProxyProtocols.includes(proxy.protocol)) {
-                    throw new Err(400, null, `Unsupported Video Stream Protocol: ${proxy.protocol}`);
-                }
-
-                // Skip isSafeUrl check when StackName=test (test mode)
-                if (process.env.StackName !== 'test') {
-                    // isSafeUrl only accepts http(s), so stream protocols are host-checked as http
-                    const { safe, reason } = await isSafeUrl(
-                        ['http:', 'https:'].includes(proxy.protocol) ? lease.proxy : `http://${proxy.host}`,
-                        { allow: proxyAllow },
-                    );
-                    if (!safe) throw new Err(400, null, `Blocked URL: ${reason}`);
-                }
-
-                // Check for HLS Errors
-                if (['http:', 'https:'].includes(proxy.protocol)) {
-                    const res = await fetch(proxy, {
-                        safeUrlAllow: proxyAllow,
-                    });
-
-                    if (res.status === 404) {
-                        throw new Err(400, null, 'External Video Server reports Video Stream not found');
-                    } else if (!res.ok) {
-                        throw new Err(res.status, null, `External Video Server failed stream video - HTTP Error ${res.status}, ${await res.text()}`);
-                    }
-                } else {
-                    const res = await fetch(url, {
-                        method: 'POST',
-                        headers: Object.fromEntries(headers.entries()),
-                        safeUrlAllow: [new URL(video.url!).hostname],
-                        body: JSON.stringify({
-                            name: lease.path,
-                            source: this.ingestSource(lease.proxy, video.publicUrl ? new URL(video.publicUrl).hostname : undefined),
-                            record: lease.recording,
-                        }),
-                    });
-
-                    if (!res.ok) throw new Err(500, null, await res.text());
-                }
-            } catch (err) {
-                if (err instanceof Err) {
-                    throw err;
-                // @ts-expect-error code is not defined in type
-                } else if (err instanceof TypeError && err.code === 'ERR_INVALID_URL') {
-                    throw new Err(400, null, 'Invalid Video Stream URL');
-                } else {
-                    throw new Err(500, err instanceof Error ? err : new Error(String(err)), 'Failed to generate proxy stream');
-                }
-            }
-        } else {
+        if (!hls) {
             const res = await fetch(url, {
                 method: 'POST',
                 headers: Object.fromEntries(headers.entries()),
                 safeUrlAllow: [new URL(video.url!).hostname],
                 body: JSON.stringify({
                     name: lease.path,
+                    source: this.ingestSource(lease.proxy, video.publicUrl ? new URL(video.publicUrl).hostname : undefined) || undefined,
                     record: lease.recording,
                 }),
             });
@@ -716,6 +679,54 @@ export default class VideoServiceControl {
     }
 
     /**
+     * The media server pulls a proxy source itself, so it has to be a supported
+     * stream URL that does not resolve to an internal address
+     */
+    async ensureProxy(source: string, media: string): Promise<{ proxy: URL; allow: string[] }> {
+        const allow = [
+            new URL(media).hostname,
+            ...(await this.config.models.Setting.typed('media::proxy::allow', [])).value,
+        ];
+
+        let proxy: URL;
+        try {
+            proxy = new URL(source);
+        } catch {
+            throw new Err(400, null, 'Invalid Video Stream URL');
+        }
+
+        if (!ProxyProtocols.includes(proxy.protocol)) {
+            throw new Err(400, null, `Unsupported Video Stream Protocol: ${proxy.protocol}`);
+        }
+
+        if (process.env.StackName !== 'test') {
+            // isSafeUrl only accepts http(s), so stream protocols are host-checked as http
+            const { safe, reason } = await isSafeUrl(
+                ['http:', 'https:'].includes(proxy.protocol) ? source : `http://${proxy.host}`,
+                { allow },
+            );
+            if (!safe) throw new Err(400, null, `Blocked URL: ${reason}`);
+        }
+
+        return { proxy, allow };
+    }
+
+    /**
+     * The channel of a lease must be one its requester can send to - System
+     * Admins may assign any channel
+     */
+    async ensureWrite(channel: string, opts: { username?: string; connection?: number; admin?: boolean }): Promise<void> {
+        if (opts.admin) return;
+
+        if (opts.connection) {
+            const connection = await this.config.models.Connection.from(opts.connection);
+            ensureWriteChannelNames(await connectionChannelList(this.config, connection), [channel], 'the Connection is');
+        } else if (opts.username) {
+            ensureWriteChannelNames(await userChannelList(this.config, opts.username), [channel], 'you are');
+        }
+    }
+
+    /**
      * Fetches a lease and performs permission checks based on the provided options
      *
      * @param leaseid Integer Lease ID or String Lease Path
@@ -724,6 +735,7 @@ export default class VideoServiceControl {
      * @param opts.connection Connection ID if accessing via Connection
      * @param opts.username Username if accessing via CloudTAK Map
      * @param opts.admin Boolean indicating if the user is an admin
+     * @param opts.write The lease is being changed - a shared lease then takes being able to send to its channel
      */
     async from(
         id: number | string,
@@ -731,15 +743,10 @@ export default class VideoServiceControl {
             connection?: number;
             username?: string;
             admin: boolean;
+            write?: boolean;
         },
     ): Promise<Static<typeof VideoLeaseResponse>> {
-        let lease;
-
-        if (typeof id === 'string') {
-            lease = await this.config.models.VideoLease.from(eq(VideoLease.path, id));
-        } else {
-            lease = await this.config.models.VideoLease.from(id);
-        }
+        const lease = await this.fromUnchecked(id);
 
         if (opts.admin) return lease;
 
@@ -753,18 +760,26 @@ export default class VideoServiceControl {
             if (opts.username === lease.username) {
                 return lease;
             } else {
-                const api = await new TAKServerControl(this.config).asUser(opts.username);
-                const groups = (await api.Group.list({ useCache: true }))
-                    .data.map(group => group.name);
+                const channels = await userChannelList(this.config, opts.username);
 
-                if (lease.username !== opts.username && (!lease.share || !lease.channel || !groups.includes(lease.channel))) {
+                if (!lease.share || !lease.channel || !readableNames(channels).has(lease.channel)) {
                     throw new Err(400, null, 'You can only access a lease you created or that is assigned to a channel you are in');
+                } else if (opts.write && !writableNames(channels).has(lease.channel)) {
+                    throw new Err(403, null, 'You have read-only access to the channel this lease is assigned to');
                 }
 
                 return lease;
             }
         } else {
             return lease;
+        }
+    }
+
+    async fromUnchecked(id: number | string): Promise<Static<typeof VideoLeaseResponse>> {
+        if (typeof id === 'string') {
+            return await this.config.models.VideoLease.from(eq(VideoLease.path, id));
+        } else {
+            return await this.config.models.VideoLease.from(id);
         }
     }
 
@@ -793,7 +808,9 @@ export default class VideoServiceControl {
         const video = await this.settings();
         if (!video.configured) throw new Err(400, null, 'Media Integration is not configured');
 
-        let lease = await this.from(leaseid, opts);
+        let lease = await this.from(leaseid, { ...opts, write: true });
+
+        if (body.channel && body.channel !== lease.channel) await this.ensureWrite(body.channel, opts);
 
         if (lease.connection && !opts.connection) {
             throw new Err(400, null, 'Lease must be edited in the context of a Connection');
@@ -812,6 +829,9 @@ export default class VideoServiceControl {
         ) {
             throw new Err(400, null, 'Channel must be set when publish is true');
         }
+
+        const proxy = body.proxy !== undefined ? body.proxy : lease.proxy;
+        if (proxy) await this.ensureProxy(proxy, video.url!);
 
         if (body.secure !== undefined) {
             // Performs Permission Check

@@ -13,6 +13,8 @@ import { setTimeout } from 'node:timers/promises';
 import Auth, { tokenParser, AuthUser, AuthResource, AuthResourceAccess } from '../../../common/auth.js';
 import { WebSocket_Event } from '../../../common/enums.js';
 import type ConfigStateful from '../../config.js';
+import ProfileControl from '../../../common/control/profile.js';
+import { ConnectionTokenControl } from '../../../common/control/nested.js';
 
 export function attachWebsocket(srv: Server, config: ConfigStateful): ws.WebSocketServer {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,6 +23,11 @@ export function attachWebsocket(srv: Server, config: ConfigStateful): ws.WebSock
     const wss = new WebSocketServer({
         noServer: true,
     }).on('connection', async (ws: WebSocket, request: IncomingMessage) => {
+        ws.on('error', (err) => {
+            console.error('Error: WebSocket: ', err.message);
+            ws.terminate();
+        });
+
         try {
             if (!request.url) throw new Error('Could not parse connection URL');
             const params = new URLSearchParams(request.url.replace(/.*\?/, ''));
@@ -66,7 +73,7 @@ export function attachWebsocket(srv: Server, config: ConfigStateful): ws.WebSock
                     }
 
                     if (!auth.internal) {
-                        await config.models.ConnectionToken.from(auth.token);
+                        await new ConnectionTokenControl(config).fromUnchecked(auth.token);
                     }
                 }
 
@@ -131,7 +138,7 @@ export function attachWebsocket(srv: Server, config: ConfigStateful): ws.WebSock
             } else if (auth instanceof AuthUser && parsedParams.connection === auth.email) {
                 config.conns.keep(parsedParams.connection);
 
-                const profile = await config.models.Profile.from(parsedParams.connection);
+                const profile = await new ProfileControl(config).fromUnchecked(parsedParams.connection);
                 if (!profile.auth || !profile.auth.cert || !profile.auth.key) throw new Error('No Cert Found on profile');
 
                 // The pool replaces a tracked connection whose certificate was regenerated

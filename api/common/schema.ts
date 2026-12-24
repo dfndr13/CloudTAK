@@ -19,7 +19,7 @@ import {
     Basemap_Type, Basemap_Format, Basemap_Scheme, VideoLease_SourceType, BasicGeometryType, Basemap_Protocol,
     ChatMessageStatus, ChatroomType, ChatMemberRole, CoreEvent_Priority, CoreEventBoardColumn_Type, CoreEventEffect_Status,
     CoreEntityTimeline_Type, LayerMapping_Destination,
-    ScimGroupDirection,
+    ChannelDirection,
 } from './enums.js';
 import { bigint, boolean, uuid, numeric, integer, doublePrecision, timestamp, pgTable, serial, varchar, text, unique, index, uniqueIndex, check } from 'drizzle-orm/pg-core';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -190,6 +190,35 @@ export const CoreEntityTimeline = pgTable('core_entity_timeline', {
     };
 });
 
+/** Metadata of a file - its bytes are stored on S3 at blob/<id> */
+export const CoreBlob = pgTable('core_blob', {
+    id: uuid().primaryKey().default(sql`gen_random_uuid()`),
+    created: timestamp({ withTimezone: true, mode: 'string' }).notNull().default(sql`Now()`),
+    updated: timestamp({ withTimezone: true, mode: 'string' }).notNull().default(sql`Now()`),
+    username: text().references(() => Profile.username, { onDelete: 'set null' }), // Set when uploaded by a user
+    connection: integer().references(() => Connection.id, { onDelete: 'set null' }), // Set when uploaded by a Connection or Layer token
+    layer: integer().references(() => Layer.id, { onDelete: 'set null' }), // Set when uploaded by a Layer token
+    name: text().notNull(),
+    mime: text().notNull(),
+    size: bigint({ mode: 'number' }).notNull(), // Bytes
+    hash: text().notNull(), // SHA-256
+    remarks: text().notNull().default(''),
+    captured: timestamp({ withTimezone: true, mode: 'string' }), // When the content was recorded - ie: a photo was taken
+    geometry: geometry({ type: GeometryType.Point, srid: 4326 }).$type<Point>(), // Where the content was recorded
+    metadata: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+});
+
+/** Links a Blob to a Core Entity - a Blob without a link is removed by the blob retention task */
+export const CoreEntityBlob = pgTable('core_entity_blob', {
+    entity: uuid().notNull().references(() => CoreEntity.id, { onDelete: 'cascade' }),
+    blob: uuid().notNull().references(() => CoreBlob.id, { onDelete: 'cascade' }),
+}, table => ({
+    pk: primaryKey({
+        columns: [table.entity, table.blob],
+    }),
+    blob_idx: index('core_entity_blob_blob_idx').on(table.blob),
+}));
+
 /** A Device acting on a Core Event - ie: navigate to, loiter around */
 export const CoreEventEffect = pgTable('core_entity_effect', {
     id: uuid().primaryKey().default(sql`gen_random_uuid()`),
@@ -301,6 +330,8 @@ export const Profile = pgTable('profile', {
     uuid: uuid().notNull().unique().default(sql`gen_random_uuid()`),
     // ID of the user in the Identity Provider that provisioned them (SCIM externalId)
     external_id: text().unique(),
+    // Subject of the user at the OIDC Identity Provider, bound on their first SSO login
+    oidc_sub: text().unique(),
     id: integer(),
     name: text().default('Unknown'),
     username: text().primaryKey(),
@@ -338,7 +369,7 @@ export const ScimGroup = pgTable('scim_group', {
     external_id: text().unique(),
     // TAK Server Group the SCIM Group maps to
     name: text().notNull(),
-    direction: text().$type<ScimGroupDirection>().notNull().default(ScimGroupDirection.BOTH),
+    direction: text().$type<ChannelDirection>().notNull().default(ChannelDirection.BOTH),
     // Provisioned by an Identity Provider rather than mirrored from the TAK Server
     provisioned: boolean().notNull().default(false),
     // Synced from the TAK Server - a null bitpos is a Group the TAK Server does not have

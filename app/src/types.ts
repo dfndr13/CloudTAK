@@ -50,8 +50,11 @@ export type Subscription = paths["/api/marti/subscription/{:clientuid}"]["get"][
 
 export type Group = paths["/api/marti/group"]["get"]["responses"]["200"]["content"]["application/json"]["data"][0]
 
+// Mirrors the ChannelDirection enum (api/common/enums.ts) - OUT is received from a Channel, IN is sent to it
+export type ChannelDirection = 'IN' | 'OUT';
+
 export type GroupChannel = Omit<Group, 'direction'> & {
-    direction: string[];
+    direction: ChannelDirection[];
 }
 
 export type User = paths["/api/user/{:username}"]["get"]["responses"]["200"]["content"]["application/json"];
@@ -90,6 +93,8 @@ export type CoreEntityAssignmentList = paths["/api/core/event/{:event}/assignmen
 export type CoreEntityAssignment = CoreEntityAssignmentList["items"][0];
 /** Editable form of an Assignment - a blank username means no Profile link */
 export type CoreEntityAssignmentInput = { name: string; uid: string; role: string; remarks: string };
+export type CoreBlobList = paths["/api/core/entity/{:entity}/blob"]["get"]["responses"]["200"]["content"]["application/json"];
+export type CoreBlob = CoreBlobList["items"][0];
 export type CoreEntityTimelineList = paths["/api/core/entity/{:entity}/timeline"]["get"]["responses"]["200"]["content"]["application/json"];
 export type CoreEntityTimelineEntry = CoreEntityTimelineList["items"][0];
 export type CoreEntityTimelineType = CoreEntityTimelineEntry["type"];

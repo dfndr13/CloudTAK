@@ -9,6 +9,8 @@ import { FullConfig } from '../../common/types.js';
 import { PublicConfigKeys, UserConfigKeys, GeofenceConfigKeys } from '../../common/defaults.js';
 import { vpcAddresses } from '../lib/aws/lambda.js';
 import process from 'node:process';
+import { SettingControl } from '../../common/control/admin.js';
+import BasemapControl from '../lib/control/basemap.js';
 
 // Fork: split media URLs (internal / public), falling back to the legacy media::url
 function withMediaFallback(
@@ -35,6 +37,8 @@ function withMediaFallback(
 }
 
 export default async function router(schema: Schema, config: ConfigStateless) {
+    const basemapControl = new BasemapControl(config);
+    const settingControl = new SettingControl(config);
     const profileControl = new ProfileControl(config);
     const scimControl = new ScimControl(config);
 
@@ -73,8 +77,6 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         security: Auth.security({ admin: true }),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req);
-
             const updatedKeys = Object.keys(req.body) as (keyof Static<typeof FullConfig>)[];
             const refreshGeofence = updatedKeys.some(key => GeofenceConfigKeys.has(key));
 
@@ -99,7 +101,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             if (req.body['map::basemap'] !== undefined && req.body['map::basemap'] !== null) {
                 let basemap;
                 try {
-                    basemap = await config.models.Basemap.from(req.body['map::basemap']);
+                    basemap = await basemapControl.fromUnchecked(req.body['map::basemap']);
                 } catch (err) {
                     throw new Err(400, err instanceof Error ? err : new Error(String(err)), `Default Basemap (${req.body['map::basemap']}) does not exist`);
                 }
@@ -113,7 +115,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 for (const fav of req.body['map::basemap::favs']) {
                     let basemap;
                     try {
-                        basemap = await config.models.Basemap.from(fav.id);
+                        basemap = await basemapControl.fromUnchecked(fav.id);
                     } catch (err) {
                         throw new Err(400, err instanceof Error ? err : new Error(String(err)), `Favourite Basemap (${fav.id}) does not exist`);
                     }
@@ -163,10 +165,9 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         group: 'Config',
         description: 'Return Default Display Config',
         res: DefaultUnits,
+        security: Auth.security(),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req);
-
             res.json(await profileControl.defaultUnits());
         } catch (err) {
             Err.respond(err, res);
@@ -218,7 +219,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
 
             const final: Record<string, string> = {};
             (await Promise.allSettled(keys.map((key) => {
-                return config.models.Setting.from(key);
+                return settingControl.fromUnchecked(key);
             }))).forEach((k) => {
                 if (k.status === 'rejected') return;
                 return final[k.value.key.replace('login::', '')] = String(k.value.value);
@@ -278,10 +279,9 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 addresses: Type.Array(Type.String(), { description: 'Static egress addresses used by VPC attached Layers' }),
             }),
         }),
+        security: Auth.security(),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req);
-
             res.json({
                 webhooks: { url: config.WEBHOOKS_URL },
                 email: { domain: config.MAIL_DOMAIN },
