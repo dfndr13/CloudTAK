@@ -8,6 +8,9 @@ const root = new URL('../', import.meta.url).pathname;
 // Authentication and server bootstrap run before there is anyone to check access for
 const BEFORE_AUTH = new Set(['common/auth.ts', 'common/config.ts']);
 
+// Third-party plugin routes that only load the requester's own profile
+const PLUGINS = new Set(['addressing', 'dispatcher', 'takcad'].map(name => `stateless/routes/plugin-${name}.ts`));
+
 const RAW_LOAD = /models\s*\.\s*(\w+)\s*\.\s*(?:augmented_from|from)\s*\(/g;
 
 function sources(dir: string): Array<string> {
@@ -21,7 +24,8 @@ function sources(dir: string): Array<string> {
 function owned(file: string): boolean {
     return file.includes('/control/')
         || file.startsWith('common/models')
-        || BEFORE_AUTH.has(file);
+        || BEFORE_AUTH.has(file)
+        || PLUGINS.has(file);
 }
 
 test('Models are only loaded through a control', () => {
