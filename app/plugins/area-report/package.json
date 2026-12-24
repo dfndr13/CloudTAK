@@ -1,6 +1,6 @@
 {
   "name": "cloudtak-plugin-sit-rep",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Sit Rep for CloudTAK. Carries the installed version for the TAK Portal CloudTAK Marketplace; nothing is installed from it (keep it equal to version.ts)."
 }

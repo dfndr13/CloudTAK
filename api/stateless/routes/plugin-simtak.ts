@@ -301,6 +301,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/simtak/scenarios', {
         name: 'SimTAK Scenarios',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Ready-made training scenarios',
         res: Type.Object({
             version: Type.String(),
@@ -323,6 +324,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/simtak/scenarios/:scenario', {
         name: 'SimTAK Scenario Preview',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Where everything in a scenario starts, in metres from its middle, and its timeline in milliseconds',
         params: Type.Object({ scenario: Type.String({ maxLength: 100 }) }),
         res: DetailJson,
@@ -340,6 +342,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/own/check', {
         name: 'Check Own SimTAK Scenario',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Whether a scenario someone made can be played, and the same about it as for a ready-made one. It is not kept on the server',
         body: Type.Object({ own: OwnJson }),
         res: DetailJson,
@@ -355,6 +358,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/own/copy', {
         name: 'Copy SimTAK Scenario',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'A scenario at a place, with its changes, as one that can be edited',
         body: Type.Object({
             ...ChoiceJson,
@@ -377,6 +381,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/staging', {
         name: 'SimTAK Staging Spots',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Airports, helipads, stations and parking lots units could start from, and rivers for floods, best first',
         body: Type.Object({
             ...ChoiceJson,
@@ -411,6 +416,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/simtak/channels', {
         name: 'SimTAK Channels',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'The training channels this person is in and has switched on: an exercise can be sent to one of them',
         res: Type.Object({ channels: Type.Array(Type.String()) }),
     }, async (req, res) => {
@@ -425,6 +431,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/simtak/exercise', {
         name: 'SimTAK Exercise',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'The exercise this person has running, if any',
         res: ExerciseJson,
     }, async (req, res) => {
@@ -439,6 +446,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/exercise', {
         name: 'Start SimTAK Exercise',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Start a scenario at a place. Without a channel it is a dry run: nothing is sent to a TAK Server',
         body: Type.Object({
             ...ChoiceJson,
@@ -471,6 +479,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/simtak/timeline', {
         name: 'SimTAK Timeline',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'What happens when in the exercise this person has running, with their changes',
         res: Type.Object({ timeline: Type.Union([Type.Null(), TimelineJson]) }),
     }, async (req, res) => {
@@ -485,6 +494,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/limits', {
         name: 'Set SimTAK Spacing',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Change what counts as too close in the exercise this person has running',
         body: LimitsJson,
         res: ExerciseJson,
@@ -500,6 +510,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/speed', {
         name: 'Set SimTAK Speed',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Play the exercise this person has running faster, up to 10 times',
         body: Type.Object({ speed: Type.Number({ minimum: 1, maximum: 10 }) }),
         res: ExerciseJson,
@@ -515,6 +526,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/jump', {
         name: 'SimTAK Jump',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Go to a time in the exercise this person has running. Back in time it starts over, so changes made while it played are gone',
         body: Type.Object({ to: Type.Integer({ minimum: 0, maximum: 4 * 60 * 60 * 1000, description: 'Milliseconds from the start' }) }),
         res: ExerciseJson,
@@ -530,6 +542,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/alert', {
         name: 'SimTAK Alert',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'A simulated unit presses its emergency button, or without a kind lets it go. Not sent to a TAK Server',
         body: Type.Object({ unit: Type.String({ maxLength: 100 }), kind: Type.Union([Type.Null(), AlertKindJson]) }),
         res: ExerciseJson,
@@ -545,6 +558,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/order', {
         name: 'SimTAK Order',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'An order to a simulated unit while it plays: fly a heading, climb or descend, change speed, lose link or get it back. Dry run: nothing is sent to a TAK Server',
         body: Type.Object({
             unit: Type.String({ maxLength: 100 }),
@@ -577,6 +591,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/simtak/exercise/:command', {
         name: 'Control SimTAK Exercise',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Pause or resume the exercise this person has running',
         params: Type.Object({ command: Type.Union([Type.Literal('pause'), Type.Literal('resume')]) }),
         res: ExerciseJson,
@@ -592,6 +607,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/simtak/exercise', {
         name: 'Stop SimTAK Exercise',
         group: 'SimTAK',
+        security: Auth.security({}),
         description: 'Stop the exercise this person has running',
         res: ExerciseJson,
     }, async (req, res) => {

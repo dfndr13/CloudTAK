@@ -124,10 +124,25 @@ In the apps, video opens in CloudTAK's own video pane as on the web. The apps' v
 | `patches/floating-video-stills.patch` | applied to `app/src/components/CloudTAK/util/FloatingVideo.vue` |
 | `install.sh` | run once per CloudTAK checkout; `--revert` before a CloudTAK update, `--remove` to uninstall |
 | `plugin/bundle.ts`, `vite.bundle.config.ts`, `scripts/bundle.mjs` | build the phone-app bundle (`npm run bundle`) |
+| `scripts/routes.mjs` | checks that the routes load on newer CloudTAK and ask for a login, except the picture route |
 
 ## Changes
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
+
+### v1.2.4
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**Fixed**
+- CloudTAK v14.21.1 and newer did not start with Cam Depot installed: CloudTAK now needs every route to say who may use it, and stops if one does not. Every Cam Depot route now says so ([#4](https://github.com/dfndr13/cloudtak-plugin-cam-depot/issues/4)).
+- Pictures of cameras without their own picture link (mostly ALERT West) did not load, because CloudTAK asked for a login on that route. It works without a login again, for known cameras only.
+
+**New**
+- `scripts/routes.mjs` loads the routes the way newer CloudTAK does and calls each one without a login. The daily build check runs it.
+
+**Upgrade notes**
+- On CloudTAK v14.21.1 or newer, install this version before you rebuild.
 
 ### v1.2.3
 

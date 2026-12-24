@@ -141,6 +141,7 @@ No CloudTAK file is imported by the browser part, only the plugin API and packag
 - `scripts/try.mjs`: prints a report without CloudTAK: `node scripts/try.mjs Salina KS city` (Node 24 or later).
 - `scripts/check.mjs`: checks the report engine against the live sources.
 - `scripts/versions.sh`: checks that the version and the minimum CloudTAK version are the same everywhere.
+- `scripts/routes.mjs`: loads the routes in a built CloudTAK API the way v14.21.1 and newer does, and checks that each one asks for a login.
 
 ## Credits
 

@@ -90,6 +90,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/area-report/search', {
         name: 'Area Report Search',
         group: 'AreaReport',
+        security: Auth.security({}),
         description: 'Find a county or city by name',
         query: Type.Object({
             q: Type.String({ minLength: 2, maxLength: 60 }),
@@ -114,6 +115,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/area-report/area/:id', {
         name: 'Area Report Outline',
         group: 'AreaReport',
+        security: Auth.security({}),
         description: 'Outline of a county or city from the search',
         params: Type.Object({
             id: Type.String({ pattern: '^(county-[0-9]{5}|city-[0-9]{7})$' }),
@@ -132,6 +134,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/area-report', {
         name: 'Area Report',
         group: 'AreaReport',
+        security: Auth.security({}),
         description: 'Build a situation report for an area from public agency data and the Sit Rep catalogs',
         body: Type.Object({
             area: AreaJson,
