@@ -1755,6 +1755,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get(`${PREFIX}/states`, {
         name: 'List States',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'US states/territories available to the Terrain Data Downloader',
         res: Type.Object({
             total: Type.Integer(),
@@ -1772,6 +1773,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get(`${PREFIX}/categories`, {
         name: 'List Snapping Categories',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'Line categories that can be included in the snapping layer',
         res: Type.Object({
             total: Type.Integer(),
@@ -1790,6 +1792,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get(`${PREFIX}/status`, {
         name: 'Get Status',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'The master terrain and snapping layers, the default terrain, and layers left by earlier plugin versions',
         res: Type.Object({
             terrain: Type.Union([Type.Null(), MasterTerrain]),
@@ -1819,6 +1822,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post(`${PREFIX}/plan`, {
         name: 'Plan Changes',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'Preview what a request would do to the master layers, with download estimates',
         body: JobRequest,
         res: Type.Object({
@@ -1885,6 +1889,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post(`${PREFIX}/job`, {
         name: 'Start Job',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'Queue a change to the master layers; jobs run one at a time, each on top of the previous result',
         body: JobRequest,
         res: JobSchema,
@@ -1918,6 +1923,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get(`${PREFIX}/job`, {
         name: 'List Jobs',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'Recent jobs on this API instance (kept in memory, cleared on API restart)',
         res: Type.Object({ total: Type.Integer(), items: Type.Array(JobSchema) }),
     }, async (req, res) => {
@@ -1933,6 +1939,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get(`${PREFIX}/job/:jobid`, {
         name: 'Get Job',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'Job status, progress and summary',
         params: Type.Object({ jobid: Type.String() }),
         res: JobSchema,
@@ -1950,6 +1957,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete(`${PREFIX}/job/:jobid`, {
         name: 'Cancel Job',
         group: 'PluginTerrainDataDownloader',
+        security: Auth.security({}),
         description: 'Cancel a queued or running job (the master layers stay as they were)',
         params: Type.Object({ jobid: Type.String() }),
         res: JobSchema,

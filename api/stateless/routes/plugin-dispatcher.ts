@@ -1386,6 +1386,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/access', {
         name: 'Get Dispatcher Access',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Whether the caller may use the Dispatcher (an admin can limit it to chosen TAK groups)',
         res: Type.Any(),
     }, async (req, res) => {
@@ -1400,6 +1401,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/groups', {
         name: 'List TAK Groups For Access',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'The TAK groups the calling admin belongs to, to pick from when limiting the Dispatcher',
         res: Type.Any(),
     }, async (req, res) => {
@@ -1419,6 +1421,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/settings', {
         name: 'Get Dispatcher Settings',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'All shared dispatcher settings as a key/value map',
         res: Type.Any(),
     }, async (req, res) => {
@@ -1440,6 +1443,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.put('/dispatcher/settings/:key', {
         name: 'Put Dispatcher Setting',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Upsert one shared dispatcher setting',
         params: Type.Object({ key: Type.String() }),
         body: Type.Object({ value: Type.Any() }),
@@ -1480,6 +1484,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/events', {
         name: 'List Events',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'List dispatcher events visible to the caller (active + archived)',
         query: Type.Object({
             // fresh=1 bypasses the 60s feed-visibility cache — the board's manual
@@ -1518,6 +1523,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/events', {
         name: 'Create Event',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Create a dispatcher event tied to a DataSync feed, or broadcast to a channel',
         body: Type.Object({
             name: Type.String({ maxLength: EVENT_NAME_MAX }),
@@ -1569,6 +1575,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.patch('/dispatcher/events/:eventid', {
         name: 'Update Event',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Archive/reactivate an event, or assign its channel',
         params: Type.Object({ eventid: Type.String() }),
         body: Type.Object({
@@ -1608,6 +1615,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/dispatcher/events/:eventid', {
         name: 'Delete Event',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Nuke an event and all its incidents (permanent)',
         params: Type.Object({ eventid: Type.String() }),
         res: Type.Any(),
@@ -1628,6 +1636,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/events/:eventid/incidents', {
         name: 'List Incidents',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'List incidents in an event (active + closed)',
         params: Type.Object({ eventid: Type.String() }),
         res: Type.Any(),
@@ -1651,6 +1660,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/events/:eventid/incidents', {
         name: 'Create Incident',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Create an incident in an event (number assigned server-side)',
         params: Type.Object({ eventid: Type.String() }),
         body: Type.Object({
@@ -1714,6 +1724,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.patch('/dispatcher/incidents/:incidentid', {
         name: 'Update Incident',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Update an incident (assign / note / close / reopen)',
         params: Type.Object({ incidentid: Type.String() }),
         body: Type.Object({
@@ -1876,6 +1887,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/incidents/:incidentid/units', {
         name: 'Assign Units',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Assign one or more units to an incident (each starts as Assigned, stamped now)',
         params: Type.Object({ incidentid: Type.String() }),
         body: Type.Object({
@@ -1901,6 +1913,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.patch('/dispatcher/incidents/:incidentid/units/:uid', {
         name: 'Update Unit Status',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Mark a unit On Scene or Cleared (the server stamps the time)',
         params: Type.Object({ incidentid: Type.String(), uid: Type.String() }),
         body: Type.Object({
@@ -1924,6 +1937,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/dispatcher/incidents/:incidentid/units/:uid', {
         name: 'Remove Unit',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Take a unit off the incident record (for a unit assigned by mistake)',
         params: Type.Object({ incidentid: Type.String(), uid: Type.String() }),
         query: Type.Object({
@@ -1951,6 +1965,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/incidents/:incidentid/callers', {
         name: 'Add Caller',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Add a caller to an incident (the first caller becomes primary)',
         params: Type.Object({ incidentid: Type.String() }),
         body: Type.Object({
@@ -1979,6 +1994,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.patch('/dispatcher/incidents/:incidentid/callers/:callerid', {
         name: 'Update Caller',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Edit a caller, or make them the primary caller',
         params: Type.Object({ incidentid: Type.String(), callerid: Type.String() }),
         body: Type.Object({
@@ -2004,6 +2020,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/dispatcher/incidents/:incidentid/callers/:callerid', {
         name: 'Remove Caller',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Remove a caller (if it was primary, the first remaining caller becomes primary)',
         params: Type.Object({ incidentid: Type.String(), callerid: Type.String() }),
         res: Type.Any(),

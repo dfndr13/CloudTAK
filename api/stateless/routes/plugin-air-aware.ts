@@ -141,6 +141,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/pack/:pack/manifest', {
         name: 'Air Aware Pack Manifest',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'The manifest of one Air Aware data pack (airspace, obstacles, uasfm, nsufr, notams)',
         params: Type.Object({
             pack: Type.String()
@@ -160,6 +161,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/pack/:pack/tile/:key', {
         name: 'Air Aware Pack Tile',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'One two-degree tile of an Air Aware data pack, unpacked to JSON',
         params: Type.Object({
             pack: Type.String(),
@@ -181,6 +183,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/pack/:pack/file/:file', {
         name: 'Air Aware Pack File',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'A single-file part of an Air Aware data pack (airspace wide areas, the NSUFR pack)',
         params: Type.Object({
             pack: Type.String(),
@@ -203,6 +206,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/tfr', {
         name: 'Air Aware TFR List',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'The FAA national list of Temporary Flight Restrictions',
         res: Type.Any()
     }, async (req, res) => {
@@ -217,6 +221,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/tfr/:id', {
         name: 'Air Aware TFR Detail',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'One TFR detail document (FAA XNOTAM XML), NOTAM id with the slash as an underscore',
         params: Type.Object({
             id: Type.String()
@@ -240,6 +245,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/sfra', {
         name: 'Air Aware Special Flight Rules Airspace',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'FAA Special Flight Rules Areas and Special Air Traffic Rules areas (Esri JSON)',
         res: Type.Any()
     }, async (req, res) => {
@@ -258,6 +264,7 @@ export default async function router(schema: Schema, config: ConfigStateless): P
     await schema.get('/plugin/air-aware/metar', {
         name: 'Air Aware METARs',
         group: 'AirAware',
+        security: Auth.security({}),
         description: 'METAR observations inside a bounding box from aviationweather.gov',
         query: Type.Object({
             south: Type.String(),

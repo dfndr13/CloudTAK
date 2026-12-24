@@ -95,6 +95,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/simulator/units', {
         name: 'List Simulated Units',
         group: 'Simulator',
+        security: Auth.security({}),
         description: 'List all simulated units (the roster load for the Simulator panel)',
         res: Type.Any(),
     }, async (req, res) => {
@@ -114,6 +115,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.put('/simulator/units/:uid', {
         name: 'Upsert Simulated Unit',
         group: 'Simulator',
+        security: Auth.security({}),
         description: 'Create or update a simulated unit\'s full state',
         params: Type.Object({ uid: Type.String() }),
         body: Type.Object({
@@ -166,6 +168,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/simulator/units/:uid', {
         name: 'Delete Simulated Unit',
         group: 'Simulator',
+        security: Auth.security({}),
         description: 'Remove a simulated unit from the roster',
         params: Type.Object({ uid: Type.String() }),
         res: Type.Any(),

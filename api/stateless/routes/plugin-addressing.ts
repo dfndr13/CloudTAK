@@ -1546,6 +1546,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/address/settings', {
         name: 'Get Local Addressing Settings',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'The local address data switch and match distances',
         res: Type.Any(),
     }, async (req, res) => {
@@ -1560,6 +1561,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.put('/dispatcher/address/settings', {
         name: 'Put Local Addressing Settings',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Change the local address data switch and match distances (CloudTAK system admin only)',
         body: Type.Object({ settings: Type.Any() }),
         res: Type.Any(),
@@ -1584,6 +1586,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/address/sources', {
         name: 'List Address Sources',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Loaded local address data: kind, how loaded, counts, dates, status',
         res: Type.Any(),
     }, async (req, res) => {
@@ -1599,6 +1602,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/sources', {
         name: 'Create Address Source',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Add a local address data source (admin only). File sources are then filled with loads.',
         body: Type.Object({
             kind: Type.Union([Type.Literal('points'), Type.Literal('intersections'), Type.Literal('places')]),
@@ -1634,6 +1638,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.patch('/dispatcher/address/sources/:sourceid', {
         name: 'Update Address Source',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Change a source\'s name, web address, interval, mapping or as-of date (admin only)',
         params: Type.Object({ sourceid: Type.String() }),
         body: Type.Object({
@@ -1677,6 +1682,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/dispatcher/address/sources/:sourceid', {
         name: 'Delete Address Source',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Remove a source and all its rows (admin only)',
         params: Type.Object({ sourceid: Type.String() }),
         res: Type.Any(),
@@ -1698,6 +1704,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/sources/:sourceid/loads', {
         name: 'Start Address Load',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Begin a staged load for a file source (admin only)',
         params: Type.Object({ sourceid: Type.String() }),
         res: Type.Any(),
@@ -1717,6 +1724,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/sources/:sourceid/loads/:loadid/rows', {
         name: 'Add Address Load Rows',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Add a batch of mapped rows to a staged load (admin only, up to 2000 per call)',
         params: Type.Object({ sourceid: Type.String(), loadid: Type.String() }),
         body: Type.Object({ rows: Type.Array(Type.Any(), { maxItems: 2000 }) }),
@@ -1743,6 +1751,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/sources/:sourceid/loads/:loadid/commit', {
         name: 'Commit Address Load',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Make the staged load live and drop the previous rows (admin only)',
         params: Type.Object({ sourceid: Type.String(), loadid: Type.String() }),
         body: Type.Object({
@@ -1772,6 +1781,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/sources/:sourceid/loads/:loadid/abort', {
         name: 'Abort Address Load',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Throw away a staged load (admin only); a live load is kept',
         params: Type.Object({ sourceid: Type.String(), loadid: Type.String() }),
         res: Type.Any(),
@@ -1791,6 +1801,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/address/sources/:sourceid/loads/:loadid', {
         name: 'Get Address Load State',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Whether a staged load is still being made live, is live, is waiting, or is gone (admin only)',
         params: Type.Object({ sourceid: Type.String(), loadid: Type.String() }),
         res: Type.Any(),
@@ -1811,6 +1822,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/probe', {
         name: 'Probe Address URL',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Read a web address once: columns, a few sample rows, count and last edit (admin only)',
         body: Type.Object({ url: Type.String({ maxLength: 2000 }), kind: Type.Optional(Type.String()) }),
         res: Type.Any(),
@@ -1832,6 +1844,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/dispatcher/address/sources/:sourceid/refresh', {
         name: 'Refresh Address Source',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Pull a web source now (admin only)',
         params: Type.Object({ sourceid: Type.String() }),
         res: Type.Any(),
@@ -1852,6 +1865,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/address/suggest', {
         name: 'Address Suggest',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'Suggestions for typed text: local places, verified addresses and intersections first, public geocoder after',
         query: Type.Object({
             q: Type.String({ maxLength: 200 }),
@@ -1886,6 +1900,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/dispatcher/address/reverse', {
         name: 'Address Reverse',
         group: 'Dispatcher',
+        security: Auth.security({}),
         description: 'The address for a map point: nearest verified point or intersection within the match distances, public geocoder beyond',
         query: Type.Object({
             lat: Type.Number(),
