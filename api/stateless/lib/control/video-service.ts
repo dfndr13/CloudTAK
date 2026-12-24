@@ -10,6 +10,7 @@ import { VideoLease_SourceType } from '../../../common/enums.js';
 import { fetch, isSafeUrl } from '@tak-ps/node-safeurl';
 import TAKServerControl from '../../../common/control/takserver.js';
 import { userChannelList, connectionChannelList, ensureWriteChannelNames, readableNames, writableNames } from '../../../common/control/tak-channels.js';
+import type { Channel } from '../../../common/control/tak-channels.js';
 
 export enum ProtocolPopulation {
     TEMPLATE,
@@ -699,7 +700,7 @@ export default class VideoServiceControl {
             throw new Err(400, null, `Unsupported Video Stream Protocol: ${proxy.protocol}`);
         }
 
-        if (process.env.StackName !== 'test') {
+        if (!this.config.nosafeurl) {
             // isSafeUrl only accepts http(s), so stream protocols are host-checked as http
             const { safe, reason } = await isSafeUrl(
                 ['http:', 'https:'].includes(proxy.protocol) ? source : `http://${proxy.host}`,
@@ -773,6 +774,14 @@ export default class VideoServiceControl {
         } else {
             return lease;
         }
+    }
+
+    /** Publish credentials are only returned to the owner and to users who can send to the channel the lease is shared with */
+    redact<T extends Static<typeof VideoLeaseResponse>>(lease: T, username: string, channels: Channel[]): T {
+        if (lease.username === username) return lease;
+        if (lease.channel && writableNames(channels).has(lease.channel)) return lease;
+
+        return { ...lease, stream_user: null, stream_pass: null };
     }
 
     async fromUnchecked(id: number | string): Promise<Static<typeof VideoLeaseResponse>> {
