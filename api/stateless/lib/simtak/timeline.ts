@@ -2,21 +2,32 @@
  * What happens when in a scenario, and the changes a trainer makes to its units. Also
  * used by scripts/build.mjs, so it only uses TypeScript that Node itself can leave out.
  */
-export type Types = Record<string, { label: string; air: boolean; /** A building */ fixed?: boolean; /** Normal speed in metres a second */ speed: number; /** A usual height in feet */ alt: number }>;
+export type Types = Record<string, { label: string; air: boolean; /** A building */ fixed?: boolean; /** Normal speed in metres a second */ speed: number; /** A usual height in feet */ alt: number;
+    /** Its picture, or its military symbol for a friend, and its color if that does not follow its side */ icon: string; sidc: string; color: string }>;
 export type Action = {
     /** behavior: what a drone does when it loses link */
     behavior?: string;
+    /** The picture chosen for it, by its name in icons.ts */
+    icon?: string;
     t: number; action: string; uid?: string; callsign?: string; type?: string; alt?: number; mode?: string;
     lat?: number; lon?: number; label?: string; /** Who says it, or where a line starts */ from?: string | number[]; text?: string; state?: string; kind?: string; affiliation?: string;
     id?: string; startRadius?: number; endRadius?: number; growMs?: number; durationMs?: number; color?: string; dashed?: boolean; to?: number[]; params?: Record<string, unknown>;
 };
+/**
+ * A part of the story: from `t` until the next scene. For the trainer only: it does not change
+ * what happens and is never sent. `focus` are units and other things to look at, by uid or id
+ * in a scenario; in a timeline units go by name, as the engine gives them other uids. Empty is
+ * everything.
+ */
+export type Scene = { t: number; title: string; note: string; focus: string[] };
 export type Timeline = {
-    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][]; alerts: number[][] }>;
+    lanes: Array<{ label: string; from: number; air: boolean; heights: number[][]; orders: number[]; circling: number[][]; alerts: number[][]; type: string; /** What each of the alerts is */ kinds: string[] }>;
     events: Array<{ t: number; label: string }>;
     messages: Array<{ t: number; from: string; text: string }>;
+    scenes: Scene[];
 };
 /** A unit that can be changed. `heights` are its [time, feet]: at the start, then every order to climb or descend */
-export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][]; alerts: PlannedAlert[] };
+export type UnitPlan = { item: number; callsign: string; type: string; heights: number[][]; alerts: PlannedAlert[]; /** The picture chosen for it, or nothing for the one of its type */ icon: string };
 /** An emergency button pressed at `from` and let go at `to`, or never */
 export type PlannedAlert = { kind: AlertKind; from: number; to: number | null };
 export type AlertKind = '911' | 'bell' | 'contact' | LinkKind;
@@ -27,7 +38,7 @@ export const isLink = (kind: string): boolean => LINK_KINDS.includes(kind);
 /** Only drones can fly home on their own */
 export const isDrone = (type: string): boolean => type.startsWith('uas_');
 /** Changes to the unit at this place in the list. `heights` in feet, one for each in its UnitPlan. Anything else on the map only gets another name: the rest is ignored */
-export type Edit = { item: number; callsign: string; type: string; heights: number[]; /** Instead of those in the scenario */ alerts?: PlannedAlert[] };
+export type Edit = { item: number; callsign: string; type: string; heights: number[]; /** Instead of those in the scenario */ alerts?: PlannedAlert[]; /** Empty is the one of its type. Left out: as it was, unless it became another type */ icon?: string };
 
 export const MAX_HEIGHT = 60_000;
 export const MAX_NAME = 30;
@@ -44,7 +55,7 @@ export function unitPlans(actions: Action[]): UnitPlan[] {
     return actions.flatMap((a, item) => (a.action === 'spawn' ? [{
         item, callsign: String(a.callsign || a.uid), type: String(a.type),
         heights: [[a.t, a.alt || 0], ...heightOrders(actions, a.uid).map((o) => [o.a.t, o.a.alt || 0])],
-        alerts: alertsOf(actions, a.uid),
+        alerts: alertsOf(actions, a.uid), icon: a.icon ?? '',
     }] : []));
 }
 
@@ -76,6 +87,17 @@ function renamer(names: Map<string, string>, all: string[]): (text: string) => s
     return (text) => text.replace(find, (w) => words.get(w) ?? w);
 }
 
+/** Scenes with the names units have now */
+export function renameScenes(scenes: Scene[], was: Action[], now: Action[]): Scene[] {
+    const before = was.filter((a) => a.action === 'spawn'), after = new Map(now.filter((a) => a.action === 'spawn').map((a) => [a.uid, String(a.callsign || a.uid)]));
+    const all = before.map((a) => String(a.callsign || a.uid));
+    const rename = renamer(new Map(before.flatMap((a, i): Array<[string, string]> => {
+        const name = after.get(a.uid);
+        return name !== undefined && name !== all[i] ? [[all[i], name]] : [];
+    })), all);
+    return scenes.map((s) => ({ ...s, title: rename(s.title), note: rename(s.note) }));
+}
+
 export function applyEdits(actions: Action[], edits: Edit[], types: Types): Action[] {
     if (!edits.length) return actions;
     const out = actions.map((a) => ({ ...a }));
@@ -87,6 +109,7 @@ export function applyEdits(actions: Action[], edits: Edit[], types: Types): Acti
             const label = e.callsign.trim().replace(/\s+/g, ' ');
             if (!label || label.length > MAX_LABEL) throw new EditError(`A name on the map needs 1 to ${String(MAX_LABEL)} characters.`);
             labels.set(e.item, label);
+            if (e.icon !== undefined) out[e.item].icon = e.icon || undefined;
             continue;
         }
         const plan = plans.find((p) => p.item === e.item);
@@ -99,6 +122,8 @@ export function applyEdits(actions: Action[], edits: Edit[], types: Types): Acti
         const unit = out[e.item];
         unit.callsign = name;
         unit.type = e.type;
+        if (e.icon !== undefined) unit.icon = e.icon || undefined;
+        else if (e.type !== plan.type) delete unit.icon;
         if (name !== plan.callsign) names.set(plan.callsign, name);
         if (now.air) {
             unit.alt = e.heights[0];
@@ -161,8 +186,9 @@ function heights(unit: Action, orders: Action[], end: number, climb: number): nu
     return out;
 }
 
-/** When units appear and get orders, how high they are, and when messages go out */
-export function timelineOf(actions: Action[], types: Types, climb: number): Timeline {
+/** When units appear and get orders, how high they are, when messages go out and what the scenes are */
+export function timelineOf(actions: Action[], types: Types, climb: number, scenes: Scene[] = []): Timeline {
+    const names = new Map(actions.filter((a) => a.action === 'spawn').map((a) => [String(a.uid), String(a.callsign || a.uid)]));
     const duration = Math.max(...actions.map((a) => a.t));
     return {
         lanes: actions.filter((a) => a.action === 'spawn').map((unit) => {
@@ -175,15 +201,17 @@ export function timelineOf(actions: Action[], types: Types, climb: number): Time
                 circling: modes.flatMap((a, i) => (['orbit', 'pattern'].includes(a.mode ?? '') ? [[a.t, modes[i + 1] ? modes[i + 1].t : duration]] : [])),
                 // A third number 1 marks a lost link
                 alerts: alertsOf(actions, unit.uid).map((a) => [a.from, a.to ?? duration, ...(isLink(a.kind) ? [1] : [])]),
+                type: String(unit.type), kinds: alertsOf(actions, unit.uid).map((a) => a.kind),
             };
         }),
         events: actions.filter((a) => AREAS.includes(a.action) && a.label && !(a.lat === 0 && a.lon === 0)).map((a) => ({ t: a.t, label: String(a.label) })),
         messages: actions.filter((a) => a.action === 'message').map((a) => ({ t: a.t, from: typeof a.from === 'string' ? a.from : '', text: String(a.text || '') })),
+        scenes: scenes.map((s) => ({ ...s, focus: s.focus.map((f) => names.get(f) ?? f) })).sort((a, b) => a.t - b.t),
     };
 }
 
 /** Where things start, in metres east and north of the middle */
-export type PreviewItem = { item: number; thing: string; kind: string; label: string; east: number; north: number; radius: number };
+export type PreviewItem = { item: number; thing: string; kind: string; label: string; east: number; north: number; radius: number; /** Of a unit */ type: string; side: string; /** The picture chosen for it */ icon: string };
 
 export function previewOf(actions: Action[], origin: number[]): PreviewItem[] {
     const M = 111320, wrap = (lon: number) => ((lon + 180) % 360 + 360) % 360 - 180;
@@ -199,6 +227,7 @@ export function previewOf(actions: Action[], origin: number[]): PreviewItem[] {
             east: Math.round(wrap(lon - origin[1]) * M * Math.cos(origin[0] * Math.PI / 180)),
             north: Math.round((lat - origin[0]) * M),
             radius: Math.round(a.endRadius || a.startRadius || 0),
+            type: a.action === 'spawn' ? String(a.type) : '', side: a.action === 'spawn' ? a.affiliation ?? 'friend' : '', icon: a.icon ?? '',
         }];
     });
 }

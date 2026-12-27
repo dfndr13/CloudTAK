@@ -3,6 +3,8 @@
  * units cannot mix with real ones or be saved or shared.
  */
 import type { Map as MLMap, GeoJSONSource, LayerSpecification } from 'maplibre-gl';
+import { onMapPicture } from './pictures.ts';
+import { state } from './store.ts';
 import type { Exercise, PreviewItem } from './store.ts';
 
 const AREAS = 'simtak-areas', POINTS = 'simtak-points', TAG = 'simtak-tag';
@@ -22,11 +24,16 @@ const LAYERS: LayerSpecification[] = [
     },
     {
         id: 'simtak-dot', type: 'circle', source: POINTS,
-        paint: { 'circle-radius': ['case', ['boolean', ['get', 'close'], false], 20, ['boolean', ['get', 'moving'], false], 12, 7], 'circle-opacity': ['case', ['boolean', ['get', 'close'], false], 0.55, 1], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', ['boolean', ['get', 'moving'], false], 3, 1.5] },
+        paint: {
+            // Under a picture it is only there to be grabbed, or as a ring around what is in trouble or being moved
+            'circle-radius': ['case', ['boolean', ['get', 'close'], false], 22, ['boolean', ['get', 'moving'], false], ['case', ['has', 'icon'], 22, 12], ['has', 'icon'], 14, 7],
+            'circle-opacity': ['case', ['boolean', ['get', 'close'], false], 0.55, ['has', 'icon'], ['case', ['boolean', ['get', 'moving'], false], 0.35, 0], 1],
+            'circle-stroke-opacity': ['case', ['any', ['!', ['has', 'icon']], ['boolean', ['get', 'close'], false], ['boolean', ['get', 'moving'], false]], 1, 0],
+            'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', ['boolean', ['get', 'moving'], false], 3, 1.5] },
     },
     {
         id: 'simtak-icon', type: 'symbol', source: POINTS, filter: ['has', 'icon'],
-        layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true },
+        layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
     },
     {
         id: 'simtak-label', type: 'symbol', source: POINTS, minzoom: 9,
@@ -43,8 +50,20 @@ export const MIDDLE = -1;
 
 export type Place = { lat: number; lon: number };
 /** Something on the map of a scenario being made */
-export type DraftSpot = Place & { item: number; label: string; color: string; moving: boolean };
+export type DraftSpot = Place & { item: number; label: string; color: string; moving: boolean; /** A unit or marker, not the place of an order */ look?: Look };
 type Feature = GeoJSON.Feature<GeoJSON.Geometry>;
+type Look = Pick<PreviewItem, 'kind' | 'type' | 'side' | 'icon'>;
+
+/** The picture and color of something before it plays */
+export function lookOf(i: Look): { icon: string; color: string } {
+    if (i.kind !== 'unit') return { icon: i.icon || (state.marks[i.kind] ?? ''), color: COLORS[i.kind] ?? COLORS.unit };
+    const type = state.types.find((t) => t.id === i.type);
+    return { icon: i.icon || (type?.icon ?? ''), color: type?.color || (SIDES[i.side] ?? SIDES.friend).color };
+}
+/** As in the engine: the digit of the military symbol, and the color */
+const SIDES: Record<string, { digit: string; color: string }> = {
+    friend: { digit: '3', color: '#35a6ff' }, hostile: { digit: '6', color: '#ff5a5a' }, neutral: { digit: '4', color: '#35d68b' }, unknown: { digit: '1', color: '#ffb400' },
+};
 
 /** A place on the map as metres from the middle of the scenario before it was turned */
 export function toScenario(p: Place, place: Place, turn: number): { east: number; north: number } {
@@ -87,11 +106,11 @@ export class SimtakLayers {
                 { type: 'LineString', coordinates: [l.from, l.to].map(([lat, lon]) => [lon, lat]) }, { kind: 'line', color: l.color })),
         ];
         const points = [
-            ...ex.hazards.map((h) => feature(point(h.lat, h.lon), { label: h.label, color: h.color, order: 2 })),
+            ...ex.hazards.map((h) => feature(point(h.lat, h.lon), { label: h.label, color: h.color, order: 2, ...this.picture(h.icon || state.marks[h.kind], h.color) })),
             ...ex.units.map((u) => feature(point(u.lat, u.lon), {
                 label: `${u.alert ? `${ALERT_TAGS[u.alert] ?? 'ALERT'} · ` : ''}${u.link ? `${u.link.drone ? 'LOST LINK' : 'LOST CONTACT'} · ` : ''}${u.callsign}${u.air && u.alt > 0 ? ` · ${u.alt.toLocaleString()} ft` : ''}`,
                 color: close.has(u.uid) || u.alert ? '#ff3b3b' : u.color, close: close.has(u.uid) || Boolean(u.alert), order: close.has(u.uid) || u.alert ? 0 : 1,
-                icon: u.glyph ? this.badge(u.glyph, u.color) : `2525D:${u.sidc}`,
+                icon: onMapPicture(this.map, u.icon, u.color) || (u.glyph ? this.badge(u.glyph, u.color) : `2525D:${u.sidc}`),
             })),
         ];
         this.set(areas, points);
@@ -103,7 +122,7 @@ export class SimtakLayers {
             ? { label: 'Whole scenario', color: '#ffffff', item: MIDDLE, moving: moving === MIDDLE, order: 0 } : { label: 'Middle', color: '#ffffff' })];
         for (const item of items) {
             const p = onMap(item, place, turn), color = COLORS[item.kind] ?? COLORS.unit;
-            points.push(feature(point(p.lat, p.lon), { label: item.label, color, item: item.item, moving: item.item === moving }));
+            points.push(feature(point(p.lat, p.lon), { label: item.label, color, item: item.item, moving: item.item === moving, ...this.look(item) }));
             if (item.radius > 0) {
                 areas.push(circle(p, item.radius, { kind: item.kind, color }));
             }
@@ -115,7 +134,7 @@ export class SimtakLayers {
         this.set([
             ...rings.filter((r) => r.radius > 0).map((r) => circle(r, r.radius, { kind: r.kind, color: r.color })),
             ...lines.map((l) => feature({ type: 'LineString', coordinates: l.points.map((p) => [p.lon, p.lat]) }, { kind: 'line', color: l.color })),
-        ], spots.map((s) => feature(point(s.lat, s.lon), { label: s.label, color: s.color, item: s.item, moving: s.moving, order: s.moving ? 0 : 1 })));
+        ], spots.map((s) => feature(point(s.lat, s.lon), { label: s.label, color: s.color, item: s.item, moving: s.moving, order: s.moving ? 0 : 1, ...(s.look ? this.look(s.look) : {}) })));
     }
 
     zoom(ex: Exercise | null, items: PreviewItem[], place: Place | null, turn: number): void {
@@ -131,12 +150,28 @@ export class SimtakLayers {
             return [{ lat: y - lat, lon: x - lon }, { lat: y + lat, lon: x + lon }];
         });
         const lats = spots.map((s) => s.lat), lons = spots.map((s) => s.lon);
-        // Leave room for CloudTAK's bars and this panel: below on a phone, on the right otherwise
-        const { clientWidth: wide, clientHeight: high } = this.map.getContainer();
-        const padding = wide <= 600
-            ? { top: 90, bottom: Math.round(high * 0.58), left: 70, right: 100 }
-            : { top: 90, bottom: ex && wide >= 1200 ? Math.min(320, Math.round(high * 0.35)) : 80, left: 80, right: Math.min(500, Math.round(wide * 0.4)) };
-        this.map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: 16 });
+        this.map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: this.room(ex), maxZoom: 16 });
+    }
+
+    /** Room for CloudTAK's bars and this panel: below on a phone, on the right otherwise */
+    private room(ex: boolean): { top: number; bottom: number; left: number; right: number } {
+        const box = this.map.getContainer(), { clientWidth: wide, clientHeight: high } = box;
+        if (wide <= 600) return { top: 90, bottom: Math.round(high * 0.58), left: 70, right: 100 };
+        // What is above the bar at the bottom is as high as what it has to say
+        const above = ex ? document.querySelector('.simtak-bar .st-above')?.getBoundingClientRect() : undefined;
+        const covered = above?.height ? box.getBoundingClientRect().bottom - above.top + 20 : 0;
+        return { top: 90, bottom: Math.round(Math.min(high * 0.65, Math.max(80, covered))), left: 80, right: Math.min(500, Math.round(wide * 0.4)) };
+    }
+
+    /** All of these can be seen, or the map is on its way somewhere */
+    inView(all: Place[]): boolean {
+        if (this.map.isMoving()) return true;
+        const { clientWidth: wide, clientHeight: high } = this.map.getContainer(), room = this.room(true);
+        // Not at the very edge of that room, or it would move for every message
+        return all.every((p) => {
+            const { x, y } = this.map.project([p.lon, p.lat]);
+            return x >= room.left - 40 && y >= room.top - 40 && x <= wide - room.right + 40 && y <= high - room.bottom + 40;
+        });
     }
 
     /** The item of the preview at this point of the screen, if any: the nearest dot, or else the name tag on top */
@@ -186,6 +221,17 @@ export class SimtakLayers {
         ctx.roundRect(0, 0, size, size, 6);
         ctx.fill();
         this.map.addImage(TAG, ctx.getImageData(0, 0, size, size), { pixelRatio: 2, stretchX: [[8, 16]], stretchY: [[8, 16]], content: [2, 2, 22, 22] });
+    }
+
+    private picture(icon: string, color: string): { icon?: string } {
+        const name = onMapPicture(this.map, icon, color);
+        return name ? { icon: name } : {};
+    }
+
+    private look(i: Look): { icon?: string; color?: string } {
+        const { icon, color } = lookOf(i), sidc = icon || i.kind !== 'unit' ? '' : state.types.find((t) => t.id === i.type)?.sidc;
+        if (sidc) return { icon: `2525D:${sidc.slice(0, 3)}${(SIDES[i.side] ?? SIDES.friend).digit}${sidc.slice(4)}`, color };
+        return { ...this.picture(icon, color), ...(i.kind === 'unit' ? { color } : {}) };
     }
 
     /** A round badge with the service's letters, as on SimTAK's own map */

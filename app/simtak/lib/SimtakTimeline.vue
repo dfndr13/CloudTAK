@@ -29,6 +29,29 @@
                 </div>
             </div>
             <div
+                v-if='scenes.length'
+                class='st-lane'
+            >
+                <div class='st-lane-label st-muted'>
+                    <span>Scenes</span>
+                </div>
+                <div class='st-track'>
+                    <button
+                        v-for='(s, i) in scenes'
+                        :key='s.t'
+                        type='button'
+                        class='st-scene-block'
+                        :class='{ now: i === scene }'
+                        :style='{ left: at(s.t), width: at((scenes[i + 1]?.t ?? duration) - s.t) }'
+                        :title='`${clock(s.t)} ${s.title}. Click to jump there`'
+                        :disabled='state.busy'
+                        @click='jump(s.t)'
+                    >
+                        {{ s.title }}
+                    </button>
+                </div>
+            </div>
+            <div
                 v-if='flags.length'
                 class='st-lane st-flags'
             >
@@ -133,7 +156,7 @@
             <li
                 v-for='(e, i) in list'
                 :key='i'
-                :class='{ past: e.t <= elapsed }'
+                :class='{ past: e.t <= elapsed, scene: e.scene }'
             >
                 <button
                     type='button'
@@ -153,7 +176,7 @@
 <script setup lang='ts'>
 import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import SimtakHeights from './SimtakHeights.vue';
-import { ALERTS, clock, feet, jump, state } from './store.ts';
+import { ALERTS, clock, feet, jump, sceneAt, state } from './store.ts';
 import type { Timeline } from './store.ts';
 
 defineProps<{ view: 'lanes' | 'heights' | 'list' }>();
@@ -167,6 +190,9 @@ function jumpAt(e: MouseEvent): void {
     const share = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
     void jump(Math.round(share * duration.value / 5000) * 5000);
 }
+
+const scenes = computed(() => state.timeline?.scenes ?? []);
+const scene = computed(() => sceneAt(elapsed.value));
 
 const ticks = computed(() => {
     const gap = [15, 30, 60, 120, 300, 600].map((s) => s * 1000).find((s) => duration.value / s <= 5) ?? 1_200_000;
@@ -191,13 +217,16 @@ const alerts = (lane: Timeline['lanes'][number]) => [
 const isDroneNamed = (name: string) => (state.exercise?.units ?? []).some((u) => u.callsign === name && u.type.startsWith('uas_'));
 const list = computed(() => {
     if (!state.timeline) return [];
-    return [
+    type Row = { t: number; who: string; what: string; scene?: boolean };
+    const rows: Row[] = [
+        ...scenes.value.map((s) => ({ t: s.t, who: s.title, what: s.note, scene: true })),
         ...state.timeline.lanes.map((l) => ({ t: l.from, who: l.label, what: 'appears' })),
         ...state.timeline.events.map((e) => ({ t: e.t, who: e.label, what: 'on the map' })),
         ...(state.exercise?.conflicts ?? []).map((c) => ({ t: c.from, who: 'Too close:', what: `${c.names.join(' and ')}, ${feet(c.closest)} apart at the closest` })),
         ...state.timeline.lanes.flatMap((l) => alerts(l).map((a) => ({ t: a.from, who: `${l.label}:`, what: a.kind }))),
         ...state.timeline.messages.map((m) => ({ t: m.t, who: `${m.from}:`, what: m.text })),
-    ].sort((a, b) => a.t - b.t);
+    ];
+    return rows.sort((a, b) => a.t - b.t);
 });
 
 // The list follows the clock: what comes next stays in view

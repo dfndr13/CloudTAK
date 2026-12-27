@@ -68,10 +68,12 @@
                 </p>
             </template>
         </template>
+        <SimtakWhen />
     </div>
 </template>
 
 <script setup lang='ts'>
+import SimtakWhen from './SimtakWhen.vue';
 import { live, loadChannels } from './store.ts';
 
 function open(): void {

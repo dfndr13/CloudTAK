@@ -22,11 +22,15 @@
             />
         </select></label>
         <p
-            v-else
+            v-if='marker'
             class='st-muted'
         >
             The name on the map and in the timeline. Messages stay as written.
         </p>
+        <SimtakIcons
+            v-model='form.icon'
+            :usual='usual'
+        />
         <template v-if='plan && air'>
             <label
                 v-for='(h, i) in plan.heights'
@@ -76,8 +80,10 @@
 </template>
 
 <script setup lang='ts'>
-import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import SimtakAlerts from './SimtakAlerts.vue';
+import SimtakIcons from './SimtakIcons.vue';
+import { lookOf } from './layers.ts';
 import { clock, editUnit, rename, state } from './store.ts';
 
 const props = defineProps<{ item: number }>();
@@ -94,6 +100,7 @@ onMounted(() => { box.value?.scrollIntoView({ block: 'nearest' }); });
 const form = reactive({
     callsign: now?.callsign ?? plan?.callsign ?? marker?.label ?? '',
     type: now?.type ?? plan?.type ?? '',
+    icon: now?.icon ?? plan?.icon ?? marker?.icon ?? '',
     heights: [...(now?.heights ?? plan?.heights.map((h) => h[1]) ?? [])],
     alerts: (now?.alerts ?? plan?.alerts ?? []).map((a) => ({ ...a })),
 });
@@ -101,15 +108,21 @@ const air = state.types.find((t) => t.id === plan?.type)?.air ?? false;
 // Aircraft stay aircraft: the orders of one make no sense for the other
 const types = computed(() => state.types.filter((t) => t.air === air));
 
+const item = state.preview.find((i) => i.item === props.item);
+const usual = computed(() => lookOf({ kind: item?.kind ?? '', type: form.type, side: item?.side ?? '', icon: '' }));
+// A donkey that becomes an ambulance should look like one
+watch(() => form.type, (type) => { form.icon = type === plan?.type ? plan.icon : ''; }, { flush: 'sync' });
+
 function save(): void {
-    wrong.value = marker ? rename(props.item, form.callsign) : editUnit({ item: props.item, callsign: form.callsign, type: form.type, heights: [...form.heights], alerts: form.alerts.map((a) => ({ ...a })) });
+    wrong.value = marker ? rename(props.item, form.callsign, form.icon) : editUnit({ item: props.item, callsign: form.callsign, type: form.type, icon: form.icon, heights: [...form.heights], alerts: form.alerts.map((a) => ({ ...a })) });
     if (!wrong.value) emit('done');
 }
 function original(): void {
-    if (marker) form.callsign = marker.label;
+    if (marker) { form.callsign = marker.label; form.icon = marker.icon; }
     if (!plan) return;
     form.callsign = plan.callsign;
     form.type = plan.type;
+    form.icon = plan.icon;
     form.heights = plan.heights.map((h) => h[1]);
     form.alerts = plan.alerts.map((a) => ({ ...a }));
 }

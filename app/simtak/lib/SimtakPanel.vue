@@ -18,6 +18,15 @@
                 title='Only you see this exercise. Nothing is sent to TAK.'
             >DRY RUN</span>
             <button
+                v-if='ex ? state.timeline : state.picked && !build.own'
+                type='button'
+                class='st-second st-icon'
+                title='Trainer sheet: the whole plan on paper'
+                @click='openSheet'
+            >
+                <IconClipboardList :size='18' />
+            </button>
+            <button
                 type='button'
                 class='st-second st-icon'
                 title='Close'
@@ -44,6 +53,41 @@
                     @click='stop'
                 >
                     Close
+                </button>
+            </div>
+            <div
+                v-else-if='ex.status === "waiting"'
+                class='st-body'
+            >
+                <div
+                    v-if='state.error'
+                    class='st-error'
+                    role='alert'
+                    v-text='state.error'
+                />
+                <div
+                    class='st-tap done'
+                    role='status'
+                >
+                    {{ ex.startsIn === 0 ? 'Waiting for room on the server' : `Starts ${timeIn(ex.startsIn ?? 0)}, in ${countdown(ex.startsIn ?? 0)}` }}
+                </div>
+                <p class='st-muted'>
+                    {{ ex.loop ? 'It starts again each time it ends. ' : '' }}You can close CloudTAK. Open it within 10 minutes after the start, or the exercise stops.
+                </p>
+                <button
+                    type='button'
+                    :disabled='state.busy'
+                    @click='startNow'
+                >
+                    Start now
+                </button>
+                <button
+                    type='button'
+                    class='st-stop'
+                    :disabled='state.busy'
+                    @click='stop'
+                >
+                    Cancel the start
                 </button>
             </div>
             <template v-else>
@@ -77,7 +121,7 @@
                     <span
                         class='st-clock'
                         role='status'
-                    >{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : `${STATUS[ex.status] ?? ex.status} ${clock(ex.elapsed)}` }}</span>
+                    >{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : ex.startsIn !== null ? `Starts again in ${countdown(ex.startsIn)}` : `${ex.round > 1 && ex.status === "playing" ? `Round ${ex.round}` : STATUS[ex.status] ?? ex.status} ${clock(ex.elapsed)}` }}</span>
                     <button
                         type='button'
                         class='st-second'
@@ -94,6 +138,7 @@
                         Stop
                     </button>
                 </div>
+                <SimtakScene v-if='!wide' />
                 <div class='st-speed'>
                     <span class='st-muted'>Speed</span>
                     <div class='st-segmented'>
@@ -108,6 +153,17 @@
                             {{ n }}×
                         </button>
                     </div>
+                    <button
+                        v-if='!ex.live'
+                        type='button'
+                        class='st-second st-follow'
+                        :aria-pressed='ex.loop'
+                        :title='ex.loop ? "It starts again each time it ends. Press to stop that" : "Start again each time it ends"'
+                        :disabled='state.busy'
+                        @click='setLoop(!ex.loop)'
+                    >
+                        Loop
+                    </button>
                 </div>
                 <div
                     class='st-tabs'
@@ -206,9 +262,8 @@
                                 :key='u.uid'
                                 :class='{ "st-red": alarm.has(u.uid) || u.alert }'
                             >
-                                <span
-                                    class='st-dot'
-                                    :style='{ background: u.color }'
+                                <SimtakPicture
+                                    v-bind='{ icon: u.icon, color: u.color }'
                                 />
                                 <span class='st-name'>{{ u.callsign }} <span class='st-muted'>{{ u.label }}</span><b
                                     v-if='u.alert'
@@ -443,7 +498,7 @@
                                 @click='chooseMine(s.id)'
                             >
                                 <b v-text='s.own.title' />
-                                <span>{{ s.own.units.length }} unit{{ s.own.units.length === 1 ? '' : 's' }} · {{ Math.round(s.own.duration / 60000) }} min</span>
+                                <span>{{ s.own.units.length }} unit{{ s.own.units.length === 1 ? '' : 's' }} · {{ Math.round(s.own.duration / 60000) }} min{{ s.own.scenes?.length ? ` · ${String(s.own.scenes.length)} scene${s.own.scenes.length === 1 ? '' : 's'}` : '' }}</span>
                             </button>
                             <div
                                 v-if='state.picked === `own ${s.id}`'
@@ -489,7 +544,15 @@
                     >
                         <b v-text='short(s.title)' />
                         <span v-text='s.about' />
-                        <span>{{ s.units }} units · {{ minutes(s) }} min</span>
+                        <span>{{ s.units }} units · {{ minutes(s) }} min{{ s.scenes ? ` · ${String(s.scenes)} scenes` : '' }}</span>
+                    </button>
+                    <button
+                        v-if='state.picked'
+                        type='button'
+                        class='st-second flex-shrink-0'
+                        @click='openSheet'
+                    >
+                        Trainer sheet
                     </button>
                 </template>
                 <template v-else-if='state.step === 2'>
@@ -499,6 +562,14 @@
                     >
                         {{ state.placing ? 'Click the map where the middle of the exercise should be.' : 'Placed. The map shows where everything starts.' }}
                     </div>
+                    <button
+                        v-if='picked?.place'
+                        type='button'
+                        :class='{ "st-second": state.place }'
+                        @click='placeAt(picked.place)'
+                    >
+                        Put it in {{ picked.place.name }}
+                    </button>
                     <button
                         v-if='!state.placing'
                         type='button'
@@ -547,7 +618,7 @@
                     <SimtakLive />
                     <button
                         type='button'
-                        :disabled='state.busy || !liveReady()'
+                        :disabled='state.busy || !playReady()'
                         @click='play'
                     >
                         <IconPlayerPlayFilled :size='16' /> Just go with it
@@ -561,7 +632,7 @@
                         {{ chosenName ? `Click the map where ${chosenName} should be.` : 'Drag anything on the map to where it makes sense, or pick it here and then click the map.' }}
                     </div>
                     <p class='st-muted'>
-                        Everything moves by itself. Whole scenario moves it all except the units: put those where you want them, or find staging spots. Edit changes the name of anything, and the type or height of a unit.
+                        Everything moves by itself. Whole scenario moves it all except the units: put those where you want them, or find staging spots. Edit changes the name and icon of anything, and the type or height of a unit.
                     </p>
                     <button
                         type='button'
@@ -635,9 +706,8 @@
                                 :aria-pressed='state.moving === i.item'
                                 @click='choose(i.item)'
                             >
-                                <span
-                                    class='st-dot'
-                                    :style='{ background: COLORS[i.kind] }'
+                                <SimtakPicture
+                                    v-bind='lookOf(i)'
                                 />
                                 <span class='st-name'>{{ i.label || i.kind }}<small v-if='state.edits[i.item]'>{{ changeText(i.item) }}</small><small v-if='state.staged[i.item]'>{{ spotText(i.item) }}</small><small v-if='i.kind !== "unit" && underneath(i.item).length'>same spot as {{ underneath(i.item).join(', ') }}</small></span>
                                 <span
@@ -707,30 +777,34 @@
                 <button
                     v-else
                     type='button'
-                    :disabled='!state.picked || !state.place || state.busy || !liveReady()'
+                    :disabled='!state.picked || !state.place || state.busy || !playReady()'
                     @click='play'
                 >
-                    <IconPlayerPlayFilled :size='16' /> Play
+                    <IconPlayerPlayFilled :size='16' /> {{ when.later && !live.on ? 'Set' : 'Play' }}
                 </button>
             </div>
         </template>
+        <SimtakSheet />
     </div>
 </template>
 
 <script setup lang='ts'>
 import { computed, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { IconAlertTriangle, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
+import { IconAlertTriangle, IconClipboardList, IconPlayerPauseFilled, IconPlayerPlayFilled, IconX } from '@tabler/icons-vue';
 import SimtakBuild from './SimtakBuild.vue';
 import SimtakEdit from './SimtakEdit.vue';
 import SimtakLive from './SimtakLive.vue';
+import SimtakScene from './SimtakScene.vue';
+import SimtakSheet from './SimtakSheet.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
 import { build, choose as chooseMine, download, editChosen, editMine, loadMine, openFile, remove, startNew } from './build.ts';
 import { EXAMPLES, parseOrder } from './orders.ts';
 import type { Order } from './orders.ts';
-import { ALERTS, alert, choose, linkKinds, linkText, order, clock, feet, findSpots, goTo, heightText, liveReady, loadScenarios, nextSpot, panelOpen, pause, pick, placedItems, play, putBack, reset, resume, setLimits, setSpeed, setTurn, startPlacing, state, stop, tooClose, underneath, zoomTo } from './store.ts';
+import { ALERTS, alert, choose, countdown, linkKinds, linkText, order, clock, feet, findSpots, goTo, heightText, live, loadScenarios, nextSpot, openSheet, panelOpen, pause, pick, placeAt, placedItems, play, playReady, putBack, reset, resume, setLimits, setLoop, setSpeed, setTurn, startNow, startPlacing, state, stop, timeIn, tooClose, underneath, when, zoomTo } from './store.ts';
 import type { Scenario } from './store.ts';
-import { COLORS, MIDDLE } from './layers.ts';
+import { lookOf, MIDDLE } from './layers.ts';
+import SimtakPicture from './SimtakPicture.vue';
 import { wide } from './wide.ts';
 
 const STATUS: Record<string, string> = { starting: 'Starting', playing: 'Playing', paused: 'Paused', finished: 'Finished' };
@@ -773,9 +847,10 @@ const editing = ref<number | null>(null);
 function changeText(item: number): string {
     const was = state.units.find((u) => u.item === item), now = state.edits[item];
     if (!now) return '';
-    if (!was) return `was ${state.preview.find((i) => i.item === item)?.label ?? ''}`;
+    const old = state.preview.find((i) => i.item === item), icon = now.icon !== undefined && now.icon !== old?.icon ? 'other icon' : '';
+    if (!was) return [now.callsign !== old?.label ? `was ${old?.label ?? ''}` : '', icon].filter(Boolean).join(', ');
     const type = state.types.find((t) => t.id === now.type)?.label ?? now.type;
-    return [now.callsign !== was.callsign ? `was ${was.callsign}` : '', now.type !== was.type ? `now ${type}` : '', now.heights.some((h, i) => h !== was.heights[i][1]) ? 'other heights' : '', now.alerts && JSON.stringify(now.alerts) !== JSON.stringify(was.alerts) ? `${String(now.alerts.length)} alert${now.alerts.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+    return [now.callsign !== was.callsign ? `was ${was.callsign}` : '', now.type !== was.type ? `now ${type}` : '', icon, now.heights.some((h, i) => h !== was.heights[i][1]) ? 'other heights' : '', now.alerts && JSON.stringify(now.alerts) !== JSON.stringify(was.alerts) ? `${String(now.alerts.length)} alert${now.alerts.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
 }
 const movable = computed(() => placedItems().sort((a, b) => Number(a.kind === 'unit') - Number(b.kind === 'unit')));
 function spotText(item: number): string {

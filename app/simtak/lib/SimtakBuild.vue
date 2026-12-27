@@ -84,9 +84,8 @@
                 :disabled='own.areas.length >= 60'
                 @click='add(String(kind))'
             >
-                <span
-                    class='st-dot'
-                    :style='{ background: COLORS[kind] }'
+                <SimtakPicture
+                    v-bind='lookOf({ kind, type: "", side: "", icon: "" })'
                 />{{ name }}
             </button>
         </div>
@@ -106,9 +105,8 @@
                     :aria-pressed='build.open === row.key'
                     @click='toggle(row.key)'
                 >
-                    <span
-                        class='st-dot'
-                        :style='{ background: row.color }'
+                    <SimtakPicture
+                        v-bind='row.look'
                     />
                     <span class='st-name'>{{ row.name }}<small>{{ row.about }}</small></span>
                     <span
@@ -161,6 +159,43 @@
         >
             Add a message
         </button>
+
+        <h2 class='mt-2 mb-0'>
+            Scenes ({{ scenes.length }})
+        </h2>
+        <p class='st-muted'>
+            Parts of the story. The map goes to each one, with a note only you see.
+        </p>
+        <div class='st-pick'>
+            <div
+                v-for='s in scenes'
+                :key='s.key'
+                class='st-row'
+            >
+                <button
+                    type='button'
+                    :aria-expanded='build.open === s.key'
+                    :aria-pressed='build.open === s.key'
+                    @click='toggle(s.key)'
+                >
+                    <time class='st-muted'>{{ clock(s.t) }}</time>
+                    <span class='st-name'>{{ s.title || 'No title yet' }}<small>{{ s.note || 'No note' }}</small></span>
+                </button>
+                <SimtakThing
+                    v-if='build.open === s.key'
+                    kind='scene'
+                    :index='s.index'
+                />
+            </div>
+        </div>
+        <button
+            type='button'
+            class='st-second'
+            :disabled='scenes.length >= 40'
+            @click='addScene'
+        >
+            Add a scene
+        </button>
         <div
             v-if='own.lines.length'
             class='st-line'
@@ -206,12 +241,13 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import SimtakThing from './SimtakThing.vue';
 import SimtakTime from './SimtakTime.vue';
-import { AREA_NAMES, add, addMessage, ask, build, closeBuild, hint, save, saveAndPlace, toggle, typeOf } from './build.ts';
+import { AREA_NAMES, add, addMessage, addScene, ask, build, closeBuild, hint, ownLook, save, saveAndPlace, toggle, typeOf } from './build.ts';
 import type { Own, OwnUnit } from './build.ts';
-import { COLORS } from './layers.ts';
+import { lookOf } from './layers.ts';
+import SimtakPicture from './SimtakPicture.vue';
 import { clock, feet, plannedName, state } from './store.ts';
 
-const MOVING = ['go', 'drive', 'circle', 'search', 'heading'];
+const MOVING = ['go', 'drive', 'circle', 'search', 'patrol', 'heading'];
 
 const emit = defineEmits<{ saved: [] }>();
 const body = useTemplateRef<HTMLElement>('body');
@@ -226,10 +262,10 @@ const ground = computed(() => {
     return state.types.filter((t) => !t.air).sort((a, b) => rank(a.id) - rank(b.id));
 });
 const rows = computed(() => [
-    ...own.value.areas.map((a, index) => ({ key: `area ${String(index)}`, kind: 'area', index, name: a.label || AREA_NAMES[a.kind], color: COLORS[a.kind], about: `${AREA_NAMES[a.kind]}, from ${clock(a.t)}${a.until === null ? '' : ` to ${clock(a.until)}`}`, facts: [] as string[] })),
+    ...own.value.areas.map((a, index) => ({ key: `area ${String(index)}`, kind: 'area', index, name: a.label || AREA_NAMES[a.kind], look: lookOf(ownLook(undefined, a)), about: `${AREA_NAMES[a.kind]}, from ${clock(a.t)}${a.until === null ? '' : ` to ${clock(a.until)}`}`, facts: [] as string[] })),
     // Highest aircraft first, as in the Units list while it plays
     ...own.value.units.map((u, index) => ({ u, index, top: topOf(u) })).sort((a, b) => b.top - a.top).map(({ u, index }) => ({
-        key: `unit ${String(index)}`, kind: 'unit', index, name: u.callsign || 'No name', color: COLORS.unit,
+        key: `unit ${String(index)}`, kind: 'unit', index, name: u.callsign || 'No name', look: lookOf(ownLook(u)),
         about: [typeOf(u.type)?.label, u.t ? `from ${clock(u.t)}` : '', u.orders.length ? `${String(u.orders.length)} order${u.orders.length > 1 ? 's' : ''}` : 'stays there'].filter(Boolean).join(', '),
         facts: [heightOf(u), speedOf(u), ...u.alerts.map((a) => `${plannedName(a.kind, u.type)} at ${clock(a.from)}`)].filter(Boolean),
     })),
@@ -264,6 +300,8 @@ function speedOf(u: OwnUnit): string {
     return [text, road ? 'road speed' : ''].filter(Boolean).join(', ');
 }
 const messages = computed(() => own.value.messages.map((m, index) => ({ ...m, index, key: `message ${String(index)}` })).sort((a, b) => a.t - b.t));
+
+const scenes = computed(() => (own.value.scenes ?? []).map((s, index) => ({ ...s, index, key: `scene ${String(index)}` })).sort((a, b) => a.t - b.t));
 
 const sure = ref(false);
 watch(() => build.changed, () => { sure.value = false; });

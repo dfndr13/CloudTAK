@@ -8,7 +8,7 @@ import { call } from './host.ts';
 import { COLORS } from './layers.ts';
 import type { Place, SimtakLayers } from './layers.ts';
 import { copyChoice, zoomAround, goTo, pickOwn, redraw, setPainter, state } from './store.ts';
-import type { Detail, PlannedAlert, UnitType } from './store.ts';
+import type { Detail, PlannedAlert, Scene, UnitType } from './store.ts';
 
 export type Order = {
     t: number; do: string; lat?: number; lon?: number; radius?: number; speed?: number; straight?: boolean; alt?: number; side?: string;
@@ -16,16 +16,19 @@ export type Order = {
     /** Fly this heading in degrees until the next order, turning left, right or the shortest way */
     heading?: number; turn?: 'left' | 'right';
 };
-export type OwnUnit = { callsign: string; type: string; side: string; lat: number; lon: number; alt: number; t: number; orders: Order[]; alerts: PlannedAlert[] };
-export type OwnArea = { id: string; kind: string; label: string; lat: number; lon: number; t: number; until: number | null; radius: number; grown: number; growMs: number; urgent: boolean };
+export type OwnUnit = { callsign: string; type: string; side: string; lat: number; lon: number; alt: number; t: number; orders: Order[]; alerts: PlannedAlert[]; /** Empty or left out is the usual one */ icon?: string };
+export type OwnArea = { id: string; kind: string; label: string; lat: number; lon: number; t: number; until: number | null; radius: number; grown: number; growMs: number; urgent: boolean; icon?: string };
 export type OwnMessage = { t: number; from: string; text: string; urgent: boolean };
-export type Own = { title: string; duration: number; units: OwnUnit[]; areas: OwnArea[]; messages: OwnMessage[]; lines: Array<{ id: string; t: number; from: number[]; to: number[]; label: string; color: string; dashed: boolean; until: number | null }> };
+export type Own = { title: string; duration: number; units: OwnUnit[]; areas: OwnArea[]; messages: OwnMessage[]; lines: Array<{ id: string; t: number; from: number[]; to: number[]; label: string; color: string; dashed: boolean; until: number | null }>;
+    /** Scenarios from before 0.12.0 have none. A unit to look at is U1 for the first one, anything else is its id */
+    scenes?: Scene[];
+};
 export type Saved = { id: string; own: Own };
 
 const LIST = 'simtak-own', DRAFT = 'simtak-draft';
 const M = 111320, RAD = Math.PI / 180;
 export const AREA_NAMES: Record<string, string> = { fire: 'Fire', flood: 'Flood', zone: 'Restricted area', incident: 'Incident' };
-const PLACED = ['go', 'drive', 'circle', 'search'];
+const PLACED = ['go', 'drive', 'circle', 'search', 'patrol'];
 export const needsPlace = (o: Order) => PLACED.includes(o.do);
 
 export const build = reactive({
@@ -82,6 +85,7 @@ watch(() => build.own, (own, was) => {
 }, { deep: true });
 
 function open(own: Own, id: string, changed = false): void {
+    own.scenes ??= [];
     build.own = own;
     build.id = id;
     build.changed = changed;
@@ -91,7 +95,7 @@ function open(own: Own, id: string, changed = false): void {
     setPainter(paint, hold);
 }
 export function startNew(): void {
-    open({ title: '', duration: 10 * 60_000, units: [], areas: [], messages: [], lines: [] }, '');
+    open({ title: '', duration: 10 * 60_000, units: [], areas: [], messages: [], lines: [], scenes: [] }, '');
 }
 export function editMine(id: string): void {
     const found = build.mine.find((s) => s.id === id);
@@ -128,6 +132,8 @@ function missing(own: Own): { what: string; open: string } | null {
         const n = u.orders.findIndex((o) => needsPlace(o) && o.lat === undefined);
         if (n >= 0) return { what: `Order ${String(n + 1)} of ${u.callsign} has no place yet. Press Pick the place and click the map.`, open };
     }
+    const nameless = (own.scenes ?? []).findIndex((s) => !s.title.trim());
+    if (nameless >= 0) return { what: 'A scene needs a title.', open: `scene ${String(nameless)}` };
     const empty = own.messages.findIndex((m) => !m.text.trim());
     return empty < 0 ? null : { what: 'A message is empty. Write what is said, or remove it.', open: `message ${String(empty)}` };
 }
@@ -225,7 +231,7 @@ export const hint = computed(() => {
     if (verb === 'add') return `Click the map where the ${(AREA_NAMES[what] ?? typeOf(what)?.label ?? 'unit').toLowerCase()} goes.`;
     const unit = build.own?.units[Number(what)], order = unit?.orders[Number(n)];
     if (verb !== 'order' || !unit || !order) return '';
-    return { circle: `Click the middle of the circle ${unit.callsign} flies.`, search: `Click the middle of the area ${unit.callsign} searches.` }[order.do] ?? `Click where ${unit.callsign} goes.`;
+    return { circle: `Click the middle of the circle ${unit.callsign} flies.`, search: `Click the middle of the area ${unit.callsign} searches.`, patrol: `Click the other end: ${unit.callsign} goes there and back, again and again.` }[order.do] ?? `Click where ${unit.callsign} goes.`;
 });
 
 function clicked(p: Place): void {
@@ -283,8 +289,30 @@ export function addMessage(): void {
     build.own.messages.push({ t: Math.min(build.own.messages.length ? last + 30_000 : 0, build.own.duration - 1000), from: 'DISPATCH', text: '', urgent: false });
     build.open = `message ${String(build.own.messages.length - 1)}`;
 }
-export function take(kind: 'units' | 'areas' | 'messages', n: number): void {
-    build.own?.[kind].splice(n, 1);
+export function addScene(): void {
+    const own = build.own;
+    if (!own) return;
+    const scenes = own.scenes ??= [], last = Math.max(0, ...scenes.map((s) => s.t));
+    scenes.push({ t: scenes.length ? Math.min(last + 60_000, own.duration - 1000) : 0, title: '', note: '', focus: [] });
+    build.open = `scene ${String(scenes.length - 1)}`;
+}
+export function take(kind: 'units' | 'areas' | 'messages' | 'scenes', n: number): void {
+    const own = build.own;
+    if (!own) return;
+    // Scenes do not look at what is gone, and the units after it move up one
+    if (kind === 'units') {
+        for (const s of own.scenes ?? []) {
+            s.focus = s.focus.filter((f) => f !== `U${String(n + 1)}`).map((f) => {
+                const unit = /^U(\d+)$/.exec(f), at = Number(unit?.[1]);
+                return unit && at <= own.units.length && at > n + 1 ? `U${String(at - 1)}` : f;
+            });
+        }
+    }
+    if (kind === 'areas') {
+        const { id } = own.areas[n];
+        if (own.areas.filter((a) => a.id === id).length === 1) for (const s of own.scenes ?? []) s.focus = s.focus.filter((f) => f !== id);
+    }
+    own[kind]?.splice(n, 1);
     build.open = '';
     build.asking = '';
 }
@@ -298,6 +326,9 @@ export const toggle = (what: string) => {
 type Spot = Place & { label: string; color: string; open: string; order?: Order; unit?: OwnUnit; area?: OwnArea };
 /** Everything that can be grabbed, in the order of their numbers on the map */
 let spots: Spot[] = [];
+
+/** What a unit or marker of one's own looks like */
+export const ownLook = (u?: OwnUnit, a?: OwnArea) => ({ kind: u ? 'unit' : a?.kind ?? '', type: u?.type ?? '', side: u?.side ?? '', icon: u?.icon ?? a?.icon ?? '' });
 
 function paint(layers: SimtakLayers): void {
     const own = build.own;
@@ -319,9 +350,11 @@ function paint(layers: SimtakLayers): void {
         });
         if (way.length > 1) lines.push({ points: way, color: mine ? '#ffffff' : COLORS.unit });
     });
-    layers.draft(spots.map((s, item) => ({ ...s, item, moving: s.open === build.open && !s.order })), rings, lines);
+    layers.draft(spots.map((s, item) => ({
+        lat: s.lat, lon: s.lon, label: s.label, color: s.color, item, ...(s.order ? {} : { look: ownLook(s.unit, s.area) }), moving: s.open === build.open && !s.order,
+    })), rings, lines);
 }
-export const orderName = (o: Order) => ({ go: 'Fly here', drive: 'Drive here', circle: 'Circle', search: 'Search', height: 'Height', stay: 'Stay', side: 'Change side', leave: 'Leave' }[o.do] ?? o.do);
+export const orderName = (o: Order) => ({ go: 'Fly here', drive: 'Drive here', circle: 'Circle', search: 'Search', patrol: 'There and back', height: 'Height', stay: 'Stay', side: 'Change side', leave: 'Leave' }[o.do] ?? o.do);
 
 /** Clicks and drags on the map while a scenario is being made; gives back how to stop */
 function hold(map: MLMap, layers: () => SimtakLayers | undefined): () => void {

@@ -10,7 +10,10 @@
             maxlength='30'
             autocomplete='off'
         ></label>
-        <label><span>Type</span><select v-model='unit.type'>
+        <label><span>Type</span><select
+            v-model='unit.type'
+            @change='unit.icon = ""'
+        >
             <option
                 v-for='t in types'
                 :key='t.id'
@@ -18,6 +21,10 @@
                 v-text='t.label'
             />
         </select></label>
+        <SimtakIcons
+            v-model='unit.icon'
+            :usual='lookOf({ ...ownLook(unit), icon: "" })'
+        />
         <label><span>Side</span><select v-model='unit.side'>
             <option
                 v-for='(name, id) in SIDES'
@@ -206,6 +213,10 @@
             maxlength='60'
             autocomplete='off'
         ></label>
+        <SimtakIcons
+            v-model='area.icon'
+            :usual='lookOf({ ...ownLook(undefined, area), icon: "" })'
+        />
         <label><span>Appears at</span><SimtakTime v-model='area.t' /></label>
         <label><span>Gone at</span><SimtakTime
             v-model='area.until'
@@ -299,29 +310,89 @@
             </button>
         </div>
     </div>
+    <div
+        v-else-if='scene'
+        ref='box'
+        class='st-edit'
+    >
+        <label><span>Starts at</span><SimtakTime v-model='scene.t' /></label>
+        <label><span>Title</span><input
+            v-model='scene.title'
+            type='text'
+            maxlength='60'
+            autocomplete='off'
+        ></label>
+        <textarea
+            v-model='scene.note'
+            rows='3'
+            maxlength='300'
+            aria-label='What to watch for'
+            placeholder='What to watch for, or a question to ask'
+        />
+        <h3>The map shows</h3>
+        <p class='st-muted'>
+            {{ scene.focus.length ? 'Only these, wherever they are then:' : 'Everything. Tick something to go closer.' }}
+        </p>
+        <div class='st-focus'>
+            <label
+                v-for='f in targets'
+                :key='f.id'
+                class='st-check'
+            ><input
+                v-model='scene.focus'
+                type='checkbox'
+                :value='f.id'
+                :disabled='scene.focus.length >= 30 && !scene.focus.includes(f.id)'
+            > {{ f.name }}</label>
+        </div>
+        <div class='d-flex gap-2'>
+            <button
+                type='button'
+                class='st-stop flex-fill'
+                @click='take("scenes", index)'
+            >
+                Remove
+            </button>
+            <button
+                type='button'
+                class='st-done flex-fill'
+                @click='toggle(build.open)'
+            >
+                Done
+            </button>
+        </div>
+    </div>
 </template>
 
 <script setup lang='ts'>
 import { computed, onMounted, useTemplateRef } from 'vue';
 import { IconX } from '@tabler/icons-vue';
 import SimtakAlerts from './SimtakAlerts.vue';
+import SimtakIcons from './SimtakIcons.vue';
 import SimtakTime from './SimtakTime.vue';
-import { addOrder, arrives, ask, build, needsPlace, take, toggle, typeOf } from './build.ts';
+import { AREA_NAMES, addOrder, arrives, ask, build, needsPlace, ownLook, take, toggle, typeOf } from './build.ts';
+import { lookOf } from './layers.ts';
 import type { Order } from './build.ts';
 import { clock, state } from './store.ts';
 
 const FT = 3.28084, MPH = 2.23694;
 const SIDES: Record<string, string> = { friend: 'Friendly', neutral: 'Neutral', unknown: 'Unknown', hostile: 'Hostile' };
-const WHAT: Record<string, string> = { go: 'Fly to', drive: 'Drive to', circle: 'Circle around', search: 'Search an area', height: 'Climb or descend', heading: 'Fly a heading', stay: 'Stop where it is', side: 'Change side', leave: 'Leave the map' };
+const WHAT: Record<string, string> = { go: 'Fly to', drive: 'Drive to', circle: 'Circle around', search: 'Search an area', patrol: 'Go back and forth to', height: 'Climb or descend', heading: 'Fly a heading', stay: 'Stop where it is', side: 'Change side', leave: 'Leave the map' };
 
 const props = defineProps<{ kind: string; index: number }>();
 const unit = computed(() => props.kind === 'unit' ? build.own?.units[props.index] : undefined);
 const area = computed(() => props.kind === 'area' ? build.own?.areas[props.index] : undefined);
 const message = computed(() => props.kind === 'message' ? build.own?.messages[props.index] : undefined);
+const scene = computed(() => props.kind === 'scene' ? build.own?.scenes?.[props.index] : undefined);
+/** What a scene can look at. Markers that are one thing at different times count once */
+const targets = computed(() => {
+    const areas = new Map((build.own?.areas ?? []).map((a) => [a.id, a.label || AREA_NAMES[a.kind]]));
+    return [...(build.own?.units ?? []).map((u, i) => ({ id: `U${String(i + 1)}`, name: u.callsign || 'No name' })), ...[...areas].map(([id, name]) => ({ id, name }))];
+});
 const type = computed(() => typeOf(unit.value?.type ?? ''));
 // Aircraft stay aircraft: the orders of one make no sense for the other
 const types = computed(() => state.types.filter((t) => t.air === type.value?.air && t.fixed === type.value.fixed));
-const orders = computed(() => type.value?.air ? ['go', 'circle', 'search', 'height', 'heading', 'stay', 'side', 'leave'] : type.value?.fixed ? ['side', 'leave'] : ['drive', 'stay', 'side', 'leave']);
+const orders = computed(() => type.value?.air ? ['go', 'circle', 'search', 'patrol', 'height', 'heading', 'stay', 'side', 'leave'] : type.value?.fixed ? ['side', 'leave'] : ['drive', 'patrol', 'stay', 'side', 'leave']);
 const box = useTemplateRef<HTMLElement>('box');
 // In the small panel on a phone it would open out of sight
 onMounted(() => { box.value?.scrollIntoView({ block: 'nearest' }); });

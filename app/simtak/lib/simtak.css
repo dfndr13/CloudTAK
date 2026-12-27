@@ -74,6 +74,8 @@
 .simtak .st-field { display: block; font-size: .86rem; color: var(--st-muted); }
 .simtak .st-field input { display: block; width: 100%; margin-top: 8px; accent-color: var(--st-accent); }
 .simtak .st-field b { color: var(--st-text); }
+.simtak .st-check { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.simtak .st-check input { width: 18px; height: 18px; accent-color: var(--st-accent); }
 
 .simtak .st-tabs { display: flex; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
 .simtak .st-tabs button { flex: 1; min-height: 44px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--st-muted); }
@@ -86,6 +88,7 @@
 .simtak .st-list li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; }
 .simtak .st-list li:hover { background: var(--st-raised); }
 .simtak .st-list .st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simtak .st-picture { width: 26px; height: 26px; margin: -5px; margin-right: -3px; flex: 0 0 26px; }
 .simtak .st-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; background: var(--st-accent); }
 .simtak .st-message { background: var(--st-raised); border-radius: 8px; padding: 7px 10px; font-size: .88rem; }
 .simtak .st-message time, .simtak .st-events time { color: var(--st-muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
@@ -133,6 +136,8 @@
 .simtak-panel .st-foot button.st-wider { flex: 1.4; }
 .simtak .st-group { display: flex; flex-direction: column; gap: 6px; }
 .simtak .st-order-row { padding: 8px; border: 1px solid var(--st-line); border-radius: 8px; }
+.simtak .st-order-row > .st-line:first-child { flex-wrap: nowrap; }
+.simtak .st-order-row > .st-line:first-child b { min-width: 0; }
 .simtak .st-edit label.st-check { gap: 8px; color: var(--st-text); }
 .simtak .st-edit label.st-check input { flex: 0 0 18px; min-height: 18px; accent-color: var(--st-accent); }
 .simtak .st-adds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
@@ -142,6 +147,7 @@
 .simtak .st-mine { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
 .simtak .st-speed { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-bottom: 1px solid var(--st-line); flex-shrink: 0; }
 .simtak .st-speed .st-segmented { flex: 1; }
+.simtak .st-play .st-clock { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .simtak .st-list li { flex-wrap: wrap; }
 .simtak .st-list .st-other { min-height: 34px; padding: 0 10px; font-size: .8rem; background: transparent; border: 1px solid #e5584a; color: #ff9a8c; }
 .simtak .st-kinds { flex: 1 0 100%; display: flex; gap: 6px; }
@@ -203,11 +209,30 @@
 .simtak .st-ruler .st-track:hover { background: rgba(255, 255, 255, .06); }
 .simtak .st-playhead i.st-going { background: transparent; border-left: 2px dashed #ffc46b; transition: none; }
 
+/* Scenes */
+.simtak .st-scene { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 10px; background: var(--st-panel); border: 1px solid var(--st-line); border-radius: 8px; flex-shrink: 0; }
+.simtak-panel .st-scene { border-width: 0 0 1px; border-radius: 0; }
+.simtak .st-scene-text { flex: 1; min-width: 0; white-space: normal; font-size: .9rem; }
+.simtak .st-scene-text b { margin-right: 8px; }
+.simtak .st-scene p { flex: 1 0 100%; margin: 0; white-space: normal; font-size: .86rem; }
+.simtak button.st-follow { min-height: 36px; padding: 0 10px; font-size: .82rem; }
+.simtak button.st-follow[aria-pressed='true'] { border-color: var(--st-accent); background: #1c2c3a; }
+.simtak button.st-scene-block { position: absolute; top: 3px; height: 22px; min-height: 0; min-width: 6px; display: block; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; text-align: left; font-size: .74rem; line-height: 20px; font-weight: 600; border: 1px solid var(--st-line); border-radius: 4px; background: var(--st-raised); color: var(--st-text); }
+.simtak button.st-scene-block.now { background: var(--st-accent); color: #fff; }
+.simtak .st-events li.scene { background: #1c2c3a; }
+.simtak .st-focus { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+
 /* The bar at the bottom of the map. CloudTAK's own box has 8px of padding around it. */
 .simtak.simtak-bar { position: relative; display: flex; align-items: center; gap: 8px; height: 48px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; white-space: nowrap; }
 .simtak-bar button { min-height: 36px; }
-.simtak-bar .st-wide { width: calc(100vw - 920px); min-width: 480px; max-width: 1100px; display: flex; align-items: center; gap: 8px; }
-.simtak-bar .st-wide .st-clock { flex: 1; }
+.simtak-bar .st-wide { width: calc(100vw - 920px); min-width: 500px; max-width: 1100px; display: flex; align-items: center; gap: 6px; }
+.simtak-bar .st-wide > * { flex-shrink: 0; }
+.simtak-bar .st-wide .st-clock { flex: 1 1 auto; font-size: .82rem; }
+.simtak-bar .st-wide .st-segmented button { flex: 0 0 auto; padding: 4px 7px; font-size: .8rem; white-space: nowrap; }
+.simtak-bar .st-wide .st-select { width: 54px; padding: 0 4px; }
+.simtak-bar .st-wide .st-icon { min-width: 34px; padding: 0 6px; }
+.simtak-bar .st-wide .st-stop { padding: 0 10px; }
+@media (max-width: 1479px) { .simtak-bar .st-wide .st-select { display: none; } }
 .simtak-bar .st-above { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; gap: 6px; white-space: normal; }
 .simtak-bar .st-feed { align-self: center; max-width: 520px; background: rgba(20, 24, 30, .92); border: 1px solid var(--st-line); border-radius: 8px; padding: 6px 10px; font-size: .85rem; }
 .simtak-bar .st-feed time { color: var(--st-muted); margin-right: 6px; }
@@ -226,3 +251,48 @@
     .simtak-bar button { min-height: 38px; }
     .simtak-bar .st-above { left: 50%; right: auto; transform: translateX(-50%); width: calc(100vw - 24px); }
 }
+
+/* The trainer sheet: paper over everything, and the only thing that is printed */
+.simtak-sheet { position: fixed; inset: 0; z-index: 5000; overflow: auto; background: #fff; color: #15191c; color-scheme: light; font-size: 15px; line-height: 1.4; outline: 0; }
+.simtak-sheet .st-sheet-bar { position: sticky; top: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #c9d0d6; }
+.simtak-sheet button { min-height: 40px; padding: 0 18px; border-radius: 8px; border: 1px solid #1d6fa8; background: #1d6fa8; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.simtak-sheet button.st-second { background: #fff; border-color: #8a959e; color: #15191c; }
+.simtak-sheet button:focus-visible { outline: 2px solid #1d6fa8; outline-offset: 2px; }
+.simtak-sheet article { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px; }
+.simtak-sheet h1 { font-size: 1.6rem; margin: 2px 0 6px; color: inherit; }
+.simtak-sheet h2 { font-size: 1.1rem; margin: 22px 0 6px; color: inherit; break-after: avoid; }
+.simtak-sheet p { margin: 0 0 4px; }
+.simtak-sheet dl { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 0; }
+.simtak-sheet dl div { flex: 1 1 180px; display: flex; align-items: flex-end; gap: 6px; }
+.simtak-sheet dt { font-weight: 600; }
+.simtak-sheet dd { flex: 1; margin: 0; height: 24px; border-bottom: 1px solid #15191c; }
+.simtak-sheet table { width: 100%; border-collapse: collapse; }
+.simtak-sheet th, .simtak-sheet td { padding: 5px 8px; border: 1px solid #aeb7be; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.simtak-sheet th { background: #e8edf0; }
+.simtak-sheet .st-sheet-when td:first-child, .simtak-sheet .st-sheet-when th:first-child { width: 1%; white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.simtak-sheet th:nth-child(2) { width: 22%; }
+.simtak-sheet th:last-child { width: 24%; }
+.simtak-sheet tr { break-inside: avoid; }
+.simtak-sheet .st-sheet-scene td { background: #f3f6f8; border-top: 2px solid #15191c; }
+.simtak-sheet .st-sheet-scene { break-after: avoid; }
+.simtak-sheet .st-sheet-after { break-inside: avoid; }
+.simtak-sheet .st-sheet-after p { min-height: 70px; border-bottom: 1px solid #aeb7be; padding-top: 6px; }
+@media (max-width: 600px) {
+    .simtak-sheet { font-size: 14px; }
+    .simtak-sheet th, .simtak-sheet td { padding: 4px 5px; }
+    .simtak-sheet th:last-child { width: 16%; }
+}
+@media print {
+    html:has(.simtak-sheet), body:has(> .simtak-sheet) { height: auto !important; min-height: 0 !important; overflow: visible !important; position: static !important; background: #fff !important; }
+    body:has(> .simtak-sheet) > *:not(.simtak-sheet) { display: none !important; }
+    .simtak-sheet { position: static; overflow: visible; font-size: 11pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .simtak-sheet .st-sheet-bar { display: none; }
+    .simtak-sheet article { max-width: none; padding: 0; }
+}
+
+/* Choosing an icon */
+.simtak .st-icons-now { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.simtak .st-icons-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; margin-top: 6px; }
+.simtak .st-icons-all button { display: flex; align-items: center; justify-content: center; height: 44px; padding: 0; }
+.simtak .st-icons-all .st-picture { width: 38px; height: 38px; margin: 0; flex: 0 0 38px; }
+.simtak .st-icons-all .st-icons-usual { grid-column: 1 / -1; height: 36px; }

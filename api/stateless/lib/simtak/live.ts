@@ -6,6 +6,7 @@
  * Every item says EXERCISE, has its own id so it can never replace something real, and is
  * deleted when the exercise ends. If CloudTAK itself stops, items run out after STALE_MS.
  */
+import { MARKS, known, tak } from './icons.js';
 import type { Ground } from './ground.js';
 import type { ExerciseState } from './exercises.js';
 
@@ -149,11 +150,11 @@ export class Live {
             if (u.link?.behavior === 'silent') continue;
             const id = this.#id(u.uid);
             items.push({
-                id, every: UNIT_MS, key: JSON.stringify([u.lat, u.lon, u.alt, u.callsign, u.cot, u.moving, u.course, u.speed]),
+                id, every: UNIT_MS, key: JSON.stringify([u.lat, u.lon, u.alt, u.callsign, u.cot, u.icon, u.moving, u.course, u.speed]),
                 feature: () => ({
                     id, type: 'Feature',
                     properties: {
-                        ...times, type: u.cot, how: 'm-g', callsign: name(u.callsign), remarks: `EXERCISE, not real: ${u.label} (SimTAK training)`,
+                        ...times, type: u.cot, ...tak(u.icon, u.color), how: 'm-g', callsign: name(u.callsign), remarks: `EXERCISE, not real: ${u.label} (SimTAK training)`,
                         ...(u.moving ? { course: u.course, speed: u.speed } : {}),
                     },
                     geometry: { type: 'Point', coordinates: [u.lon, u.lat, this.#ground.hae(u.lat, u.lon, u.alt)] },
@@ -161,13 +162,14 @@ export class Live {
             });
         }
         for (const h of ex.hazards) {
-            const id = this.#id(h.id), key = JSON.stringify([h.lat, h.lon, h.label, h.color, h.ring]);
+            const id = this.#id(h.id), mark = known(h.icon) || (MARKS[h.kind] ?? ''), key = JSON.stringify([h.lat, h.lon, h.label, h.color, mark, h.ring]);
             const common = { ...times, how: 'h-g-i-g-o', remarks: `EXERCISE, not real: ${h.label} (SimTAK training)` };
             items.push({
                 id, key, every: AREA_MS,
                 feature: () => ({
                     id, type: 'Feature',
-                    properties: { ...common, type: 'b-m-p-s-m', callsign: name(h.label), 'marker-color': h.color, 'marker-opacity': 1 },
+                    // A TAK app only looks for a picture on a normal marker; without one it is a colored dot
+                    properties: { ...common, type: mark ? 'a-u-G' : 'b-m-p-s-m', callsign: name(h.label), 'marker-color': h.color, 'marker-opacity': 1, ...tak(mark, h.color) },
                     geometry: { type: 'Point', coordinates: [h.lon, h.lat, this.#ground.hae(h.lat, h.lon)] },
                 }),
             });

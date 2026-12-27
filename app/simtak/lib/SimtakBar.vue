@@ -11,8 +11,9 @@
             >
                 <time>{{ clock(latest.t) }}</time><b>{{ latest.from }}:</b> {{ latest.text }}
             </div>
+            <SimtakScene v-if='wide && ex.status !== "waiting"' />
             <div
-                v-if='wide && state.timelineOpen'
+                v-if='wide && state.timelineOpen && ex.status !== "waiting"'
                 class='st-drawer'
             >
                 <SimtakTimeline :view='view' />
@@ -20,7 +21,15 @@
         </div>
         <div :class='wide ? "st-wide" : "d-flex align-items-center gap-2"'>
             <button
-                v-if='ex.status === "paused"'
+                v-if='ex.status === "waiting"'
+                type='button'
+                :disabled='state.busy'
+                @click='startNow'
+            >
+                Start now
+            </button>
+            <button
+                v-else-if='ex.status === "paused"'
                 type='button'
                 class='st-second st-icon'
                 title='Resume'
@@ -45,9 +54,20 @@
                 :title='ex.live ? ex.live.error || `Everyone in ${ex.live.channel} sees this` : "Only you see this"'
                 v-text='ex.live ? ex.live.error ? "NOT SENDING" : `LIVE: ${ex.live.channel}` : "DRY RUN"'
             />
-            <span class='st-clock'>{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : clock(ex.elapsed) }} / {{ clock(ex.duration) }}</span>
+            <span
+                v-if='ex.status === "waiting"'
+                class='st-clock'
+            >{{ ex.startsIn === 0 ? 'Waiting for room on the server' : `Starts ${timeIn(ex.startsIn ?? 0)}, in ${countdown(ex.startsIn ?? 0)}` }}</span>
+            <span
+                v-else-if='ex.startsIn !== null'
+                class='st-clock'
+            >Starts again in {{ countdown(ex.startsIn) }}</span>
+            <span
+                v-else
+                class='st-clock'
+            >{{ state.jumpTo !== null ? `Jumping to ${clock(state.jumpTo)}…` : clock(ex.elapsed) }} / {{ clock(ex.duration) }}</span>
             <select
-                v-if='wide'
+                v-if='wide && ex.status !== "waiting"'
                 class='st-select'
                 title='Speed'
                 :value='ex.speed'
@@ -63,10 +83,10 @@
                 </option>
             </select>
             <span
-                v-else-if='ex.speed > 1'
+                v-else-if='ex.speed > 1 && ex.status !== "waiting"'
                 class='st-count'
             >{{ ex.speed }}×</span>
-            <template v-if='wide'>
+            <template v-if='wide && ex.status !== "waiting"'>
                 <div
                     v-if='state.timelineOpen'
                     class='st-segmented'
@@ -124,8 +144,9 @@
 <script setup lang='ts'>
 import { computed, ref } from 'vue';
 import { IconChevronDown, IconChevronUp, IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-vue';
+import SimtakScene from './SimtakScene.vue';
 import SimtakTimeline from './SimtakTimeline.vue';
-import { clock, pause, resume, setSpeed, state, stop } from './store.ts';
+import { clock, countdown, pause, resume, setSpeed, startNow, state, stop, timeIn } from './store.ts';
 import { wide } from './wide.ts';
 
 const view = ref<'lanes' | 'heights' | 'list'>('lanes');
