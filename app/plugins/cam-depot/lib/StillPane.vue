@@ -1,4 +1,4 @@
-<!-- Cam Depot for CloudTAK - a camera's latest picture, refreshed every 15 s (phone apps; on the web CloudTAK's patched video pane does this) -->
+<!-- Cam Depot for CloudTAK - a camera's latest picture, refreshed every 15 s (web and phone apps) -->
 <template>
     <div class='h-100 w-100 d-flex align-items-center justify-content-center bg-black'>
         <TablerAlert

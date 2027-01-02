@@ -308,10 +308,10 @@ export default async function router(schema: Schema, config: ConfigStateless) {
 
   await schema.get('/sidebar-config', {
     name: 'Get Sidebar Config',
-    security: Auth.security({}),
     group: 'SidebarConfigurator',
     description: 'Server-wide default sidebar layouts and apply mode',
     res: ConfigSchema,
+    security: Auth.security({}),
   }, async (req, res) => {
     try {
       const user = await Auth.as_user(config, req);

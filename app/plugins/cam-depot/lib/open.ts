@@ -6,26 +6,14 @@
  * deletes when the pane closes (so the stream stops). Video uses the stream
  * link the catalog gives (TAKWERX's relay handles links with expiring tokens).
  *
- * Pictures: on the web CloudTAK's video pane shows them (Cam Depot's patch to
- * FloatingVideo.vue). The phone apps run CloudTAK's own build without that
- * patch, so there Cam Depot opens its own picture pane (StillPane.vue), also
- * when the radial play button opened the camera (watchStills).
+ * Pictures: Cam Depot opens its own picture pane (StillPane.vue) on the web and
+ * in the phone apps, also when the radial play button opened the camera
+ * (watchStills). CloudTAK's own files are not changed.
  */
 import { markRaw } from 'vue';
 import type { Camera } from './state.ts';
 import { floatStore, hostApi } from './host.ts';
 import StillPane from './StillPane.vue';
-
-/** Set by bundle.ts: running as an uploaded plugin bundle (phone apps) */
-let bundle = false;
-
-export function setBundle(on: boolean): void {
-    bundle = on;
-}
-
-export function isBundle(): boolean {
-    return bundle;
-}
 
 /** Video URL: the catalog's own stream link */
 export function videoUrl(camera: Camera): string | null {
@@ -64,7 +52,7 @@ export function openCamera(camera: Camera, mode: 'video' | 'still' = camera.vide
 
     const uid = `cam-depot-${camera.id}-${mode}`;
 
-    if (mode === 'still' && bundle) {
+    if (mode === 'still') {
         openStill(uid, camera.name, url);
         return;
     }
@@ -73,14 +61,14 @@ export function openCamera(camera: Camera, mode: 'video' | 'still' = camera.vide
     // A second click on an open camera leaves it where the user put it
     if (floats.panes.has(uid)) return;
 
-    // CloudTAK's video pane (a picture link shows as a still there on the web)
+    // CloudTAK's video pane (video only: pictures went to Cam Depot's pane above)
     floats.addConnection({ uuid: uid, alias: camera.name, feeds: [{ url }] });
 }
 
 /**
- * Phone apps: the radial play button opens a picture-only camera in CloudTAK's
- * video pane, which cannot show pictures there. Swap such a pane for Cam
- * Depot's picture pane, in the same place on the screen.
+ * The radial play button opens a picture-only camera in CloudTAK's video
+ * pane, which cannot show pictures. Swap such a pane for Cam Depot's
+ * picture pane, in the same place on the screen.
  */
 export function watchStills(): () => void {
     const floats = floatStore();

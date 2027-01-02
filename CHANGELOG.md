@@ -24,6 +24,7 @@ t CHANGELOG
 
 ### Pending Release
 
+- :arrow_up: Cam Depot 1.3.0 and Sidebar Configurator 2.0.1
 - :arrow_up: Merge upstream v14.24.0 into the fork (security fixes; fork changes kept). The TAK Server session reuse patch is ported to `@tak-ps/node-tak` 12.54.0
 - :arrow_up: Merge upstream v14.21.3 into the fork (security fixes; no fork changes dropped)
 - :arrow_up: Merge upstream v14.21.2 into the fork (fork changes kept: media URL split, media-infra pin + patches, built-in plugins, location search, hover boxes)

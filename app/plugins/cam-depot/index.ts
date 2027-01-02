@@ -17,7 +17,7 @@ import CamDepotPanel from './CamDepotPanel.vue';
 import { loadCameras, onCamerasChanged, onStatusChanged, refreshStatus, state } from './lib/state.ts';
 import { syncCots, updateCots, viewChanged } from './lib/cots.ts';
 import { initHost, mapStore, setHost } from './lib/host.ts';
-import { isBundle, watchStills } from './lib/open.ts';
+import { watchStills } from './lib/open.ts';
 
 const MENU_KEY = 'plugin-cam-depot';
 const ROUTE_NAME = 'home-menu-cam-depot';
@@ -74,12 +74,10 @@ export default class CamDepotPlugin implements PluginInstance {
             mapStore().map.on('moveend', this.onMove);
         } catch { /* map not ready: big selections redraw on the next camera reload */ }
 
-        // Phone apps: pictures opened by the radial play button go to Cam Depot's picture pane
-        if (isBundle()) {
-            try {
-                this.unwatchStills = watchStills();
-            } catch { /* panes not ready: the Cam Depot panel still opens pictures */ }
-        }
+        // Pictures opened by the radial play button go to Cam Depot's picture pane
+        try {
+            this.unwatchStills = watchStills();
+        } catch { /* panes not ready: the Cam Depot panel still opens pictures */ }
 
         // Load in the background; a failure shows in the panel, never blocks the map
         void loadCameras();

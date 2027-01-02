@@ -54,8 +54,8 @@ Catalog rules (TAKWERX's terms): the catalog is read at most once a day with its
 
 ## Requirements
 
-- **Pictures need a small CloudTAK change:** the video pane (`app/src/components/CloudTAK/util/FloatingVideo.vue`) showing image links as a refreshing picture through CloudTAK's image proxy. The installer applies it (`patches/floating-video-stills.patch`; already in the `dfndr13/CloudTAK` fork).
-- **Minimum CloudTAK: v14.4.0** (no upper limit), declared in `package.json` (`cloudtak.minVersion`). A [build check](.github/workflows/build-check.yml) installs Cam Depot with `install.sh` into the minimum and the latest CloudTAK on every push and daily: it checks the picture patch applied and runs CloudTAK's own build gates.
+- **No change to CloudTAK's own files for pictures.** Pictures open in Cam Depot's own picture pane (`plugin/lib/StillPane.vue`). Older versions patched CloudTAK's video pane; the installer takes that old change out if it finds it, and keeps any other change you made to that file.
+- **Minimum CloudTAK: v14.4.0** (no upper limit), declared in `package.json` (`cloudtak.minVersion`). A [build check](.github/workflows/build-check.yml) installs Cam Depot with `install.sh` into the minimum and the latest CloudTAK on every push and daily: it checks the installer left CloudTAK's video pane unchanged and runs CloudTAK's own build gates.
 - CloudTAK's server needs outbound HTTPS to the catalog and the picture hosts, and CloudTAK's media server needs outbound HTTPS to the stream hosts.
 
 ## Install
@@ -72,7 +72,7 @@ The installer only changes files, and each step is skipped if it's already done,
 
 1. copies `plugin/` to `app/plugins/cam-depot`;
 2. copies the server route (`server/plugin-cam-depot.ts`) to `api/stateless/routes/`;
-3. applies the video pane change for pictures (`patches/floating-video-stills.patch`). If your CloudTAK version doesn't take the patch, it says so: video still works, pictures need the change applied by hand;
+3. takes out the old picture change to CloudTAK's video pane, if an older Cam Depot applied it (nothing to do on a clean CloudTAK);
 4. adds `!app/plugins/cam-depot` to `.dockerignore` (standard CloudTAK leaves plugin folders out of the image) and to `app/.gitignore` where needed;
 5. only with `--with-test-fixture`: adds the plugin's six routes to `api/test/fixtures/get_schema.json`, so CloudTAK's API tests pass. A running server doesn't need this; use it only if you run CloudTAK's tests.
 
@@ -91,7 +91,7 @@ bash /path/to/cloudtak-plugin-cam-depot/install.sh /path/to/CloudTAK
 docker compose up -d --build api
 ```
 
-`--revert` undoes only Cam Depot's own edits (the picture patch, the ignore-file lines, the test routes) and keeps the plugin folder and server route. If one of those files also has your own changes, they are kept and the installer says so. If the picture patch can't be undone because the file changed since, it says how to put back CloudTAK's copy.
+`--revert` undoes only Cam Depot's own edits (the old picture patch if present, the ignore-file lines, the test routes) and keeps the plugin folder and server route. If one of those files also has your own changes, they are kept and the installer says so.
 
 ## Uninstall
 
@@ -113,7 +113,7 @@ The CloudTAK phone apps run CloudTAK's own build, so a plugin built into your se
 
 Don't load the bundle in a web browser on a server that has Cam Depot built in: you would get it twice.
 
-In the apps, video opens in CloudTAK's own video pane as on the web. The apps' video pane has no picture patch, so pictures open in Cam Depot's own picture pane (refreshed every 15 s through CloudTAK's image proxy), also when a camera is opened with the radial play button.
+On the web and in the apps, video opens in CloudTAK's own video pane. Pictures open in Cam Depot's own picture pane (refreshed every 15 s through CloudTAK's image proxy), also when a camera is opened with the radial play button.
 
 ## Repository layout
 
@@ -121,14 +121,25 @@ In the apps, video opens in CloudTAK's own video pane as on the web. The apps' v
 |---|---|
 | `plugin/` | `app/plugins/cam-depot/` (browser part) |
 | `server/plugin-cam-depot.ts` | `api/stateless/routes/plugin-cam-depot.ts` |
-| `patches/floating-video-stills.patch` | applied to `app/src/components/CloudTAK/util/FloatingVideo.vue` |
 | `install.sh` | run once per CloudTAK checkout; `--revert` before a CloudTAK update, `--remove` to uninstall |
+| `patches/floating-video-stills.patch` | not applied any more: `install.sh` uses it to undo the change older versions made |
 | `plugin/bundle.ts`, `vite.bundle.config.ts`, `scripts/bundle.mjs` | build the phone-app bundle (`npm run bundle`) |
 | `scripts/routes.mjs` | checks that the routes load on newer CloudTAK and ask for a login, except the picture route |
 
 ## Changes
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
+
+### v1.3.0
+
+Minimum CloudTAK v14.4.0, no upper limit.
+
+**Changed**
+- Pictures on the web now open in Cam Depot's own picture pane, as they already did in the phone apps. Cam Depot no longer changes CloudTAK's video pane (`FloatingVideo.vue`), so a CloudTAK update can no longer stop on a patch that does not apply. ([#5](https://github.com/dfndr13/cloudtak-plugin-cam-depot/issues/5))
+
+**Upgrade notes**
+- Run `install.sh` again after updating. If an older Cam Depot patched `FloatingVideo.vue`, the installer takes that change out and keeps any other change you made to the file. If it can't separate the two, it leaves the file alone and says so; pictures work either way. Then rebuild CloudTAK (`docker compose up -d --build api`).
+- Phone apps: no change in behaviour; this release carries `cam-depot-1.3.0.tar.gz`.
 
 ### v1.2.4
 
