@@ -166,6 +166,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                             source_id: lease.source_id,
                             source_type: lease.source_type,
                             source_model: lease.source_model || '',
+                            source_hls: !!lease.proxy && /^https?:/i.test(lease.proxy),
                             protocols,
                         },
                     });

@@ -156,7 +156,6 @@
                     :src='imageSrc'
                     :alt='title'
                     style='max-width: 100%; max-height: 100%; object-fit: contain;'
-                    @load='imageError = false'
                     @error='imageError = true'
                 >
             </div>
@@ -182,8 +181,8 @@
 
 import { ref, computed, onMounted, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router';
-import { server, getRuntimeToken } from '../../../std.ts';
-import { proxyImageUrl, isImageLink } from './proxyImages.ts';
+import { server } from '../../../std.ts';
+import { proxyImageUrl, fetchImage, isImageLink } from './proxyImages.ts';
 import StatusDot from './../../util/StatusDot.vue';
 import VideoLeaseSourceType from './VideoLeaseSourceType.vue';
 import FloatingPane from './FloatingPane.vue';
@@ -245,32 +244,46 @@ const isImage = computed(() => {
     return video.value.config.lease === undefined && !!url && isImageLink({ url });
 });
 
-const token = ref<string | null | undefined>(undefined);
-const imageTick = ref(Date.now());
+const imageSrc = ref<string | undefined>();
 const imageError = ref(false);
 let imageTimer: ReturnType<typeof setInterval> | undefined;
+let imageClosed = false;
 
-const imageSrc = computed(() => {
-    if (!isImage.value || token.value === undefined) return;
+function setImage(src?: string): void {
+    if (imageSrc.value) URL.revokeObjectURL(imageSrc.value);
+    imageSrc.value = src;
+}
 
-    const url = new URL(video.value.config.url as string);
-    url.searchParams.set('_', String(imageTick.value));
+// The previous picture stays up until the next one has loaded
+async function loadImage(): Promise<void> {
+    try {
+        const url = new URL(video.value.config.url as string);
+        url.searchParams.set('_', String(Date.now()));
 
-    return proxyImageUrl(url.href, token.value) ?? undefined;
-});
+        const proxied = proxyImageUrl(url.href);
+        if (!proxied) throw new Error('Unsupported image address');
+
+        const blob = await fetchImage(proxied);
+        if (imageClosed) return;
+
+        setImage(URL.createObjectURL(blob));
+        imageError.value = false;
+    } catch {
+        if (!imageClosed) imageError.value = true;
+    }
+}
 
 onMounted(async () => {
     if (!isImage.value) return;
 
-    token.value = (await getRuntimeToken()) ?? null;
-    imageTimer = setInterval(() => {
-        imageError.value = false;
-        imageTick.value = Date.now();
-    }, STILL_REFRESH_MS);
+    imageTimer = setInterval(loadImage, STILL_REFRESH_MS);
+    await loadImage();
 });
 
 onBeforeUnmount(() => {
+    imageClosed = true;
     if (imageTimer) clearInterval(imageTimer);
+    setImage();
 });
 
 const pushing = ref(false);
