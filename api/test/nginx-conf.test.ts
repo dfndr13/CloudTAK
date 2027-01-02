@@ -78,7 +78,9 @@ test('nginx.conf: https subdomain produces full CSP with wildcard parent domain'
         + `worker-src 'self' blob:; `
         + `style-src-elem 'self' 'unsafe-inline'; `
         + `style-src-attr 'unsafe-inline'; `
-        + `connect-src 'self' map.example.com:* *.example.com:*;`
+        + `connect-src 'self' map.example.com:* *.example.com:*; `
+        + `form-action 'self'; `
+        + `base-uri 'self';`
         + `upgrade-insecure-requests;" always;`,
     );
 });
@@ -332,7 +334,10 @@ test('nginx.conf: SPA entrypoints and API proxy', async () => {
     assert.ok(stdout.includes('try_files $uri $uri.html $uri/ /index.html;'));
 
     assert.ok(stdout.includes(`add_header 'Cache-Control' 'no-store, no-cache, must-revalidate' always;`));
-    assert.ok(stdout.includes(`add_header 'Cache-Control' 'public, max-age=31536000, immutable' always;`));
+    assert.ok(stdout.includes(`add_header 'Cache-Control' 'public, max-age=31536000, immutable';`));
+    assert.ok(!stdout.includes(`immutable' always;`));
+    assert.ok(stdout.includes('try_files $uri @asset_missing;'));
+    assert.match(stdout, /location @asset_missing \{[^}]*add_header 'Cache-Control' 'no-store' always;[^}]*return 404;/);
 
     assert.ok(stdout.includes('location /icons/ {'));
     assert.ok(stdout.includes('autoindex on;'));
@@ -340,4 +345,33 @@ test('nginx.conf: SPA entrypoints and API proxy', async () => {
     assert.ok(stdout.includes('proxy_pass http://127.0.0.1:5001;'));
     assert.ok(stdout.includes('proxy_read_timeout 600s;'));
     assert.ok(stdout.includes(`proxy_set_header Connection "Upgrade";`));
+});
+
+test('nginx.conf: access log never records a token query parameter', async () => {
+    const { stdout } = await exec(process.execPath, [SCRIPT], {
+        env: { ...process.env, API_URL: 'https://map.example.com' },
+    });
+
+    assert.ok(stdout.includes('"~*^(?<log_path>[^?]*)\\?(.*&)?token=" "$log_path?[REDACTED]";'));
+    assert.ok(stdout.includes('"$request_method $log_uri $server_protocol"'));
+    assert.ok(!stdout.includes('"$request"'));
+
+    assert.ok(stdout.includes('"~*^(?<log_referer_path>[^?]*)\\?(.*&)?token=" "$log_referer_path?[REDACTED]";'));
+    assert.ok(stdout.includes('"$log_referer"'));
+    assert.ok(!stdout.includes('"$http_referer"'));
+});
+test('nginx.conf: compresses JSON and other text responses, not tiles or archives', async () => {
+    const { stdout } = await exec(process.execPath, [SCRIPT], {
+        env: { ...process.env, API_URL: 'http://localhost:5000' },
+    });
+    assert.match(stdout, /^\s*gzip on;$/m);
+    assert.match(stdout, /^\s*gzip_proxied any;$/m);
+    assert.match(stdout, /^\s*gzip_vary on;$/m);
+    const types = /^\s*gzip_types ([^;]+);$/m.exec(stdout)?.[1].split(/\s+/) ?? [];
+    for (const type of ['application/json', 'application/geo+json', 'application/javascript', 'text/css']) {
+        assert.ok(types.includes(type), `${type} is compressed`);
+    }
+    for (const type of ['image/png', 'application/zip', 'application/octet-stream', 'application/x-protobuf']) {
+        assert.ok(!types.includes(type), `${type} is not compressed`);
+    }
 });

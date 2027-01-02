@@ -19,6 +19,25 @@ export function isEsriLayerURL(url: string): boolean {
     );
 }
 
+/** A tile URL on the configured PMTiles origin when its host is the PMTiles host, otherwise null */
+export function hostedTileURL(url: string, pmtilesUrl: string): string | null {
+    const pmtiles = new URL(pmtilesUrl);
+
+    let hostname: string;
+    try {
+        hostname = new URL(url).hostname;
+    } catch {
+        return null;
+    }
+
+    if (hostname !== pmtiles.hostname) return null;
+
+    const authority = url.match(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i);
+    if (!authority) return null;
+
+    return pmtiles.origin + url.slice(authority[0].length);
+}
+
 /**
  * Resolve a Basemap's TileJSON. `token` is interpolated into tile URLs; omit
  * it for a token-free document the client can persist. `upstreamToken`
@@ -33,13 +52,15 @@ export async function basemapTileJSON(
         upstreamToken: string;
     },
 ): Promise<Static<typeof TileJSON>> {
-    const pmtilesHost = new URL(config.PMTILES_URL || 'http://localhost:5001').hostname;
+    const pmtiles = new URL(config.PMTILES_URL || 'http://localhost:5001');
+    const pmtilesHost = pmtiles.hostname;
     // auth tokens carry the `etl.` prefix used within CloudTAK's own API;
     // the pmtiles service verifies a bare JWT and doesn't strip it.
     const upstreamToken = opts.upstreamToken.replace(/^etl\./, '');
-    const hosted = basemap.url.includes(pmtilesHost);
+    const hostedURL = hostedTileURL(basemap.url, pmtiles.href);
+    const hosted = hostedURL !== null;
 
-    let tileURL = applyTileArgs(hosted ? basemap.url : `${config.BASEMAP_TILES_URL}/${basemap.id}/tiles/{z}/{x}/{y}`, basemap.args);
+    let tileURL = applyTileArgs(hostedURL ?? `${config.BASEMAP_TILES_URL}/${basemap.id}/tiles/{z}/{x}/{y}`, basemap.args);
     if (opts.token) tileURL = tileURL + `${tileURL.includes('?') ? '&' : '?'}token=${opts.token}`;
 
     const esriMetadataURL = basemap.tilejson || basemap.url;
@@ -65,6 +86,10 @@ export async function basemapTileJSON(
         const url = new URL(applyTileArgs(basemap.tilejson, basemap.args));
 
         if (url.hostname === pmtilesHost) {
+            url.protocol = pmtiles.protocol;
+            url.port = pmtiles.port;
+            url.username = '';
+            url.password = '';
             url.searchParams.set('token', upstreamToken);
         } else {
             if (!config.nosafeurl) {

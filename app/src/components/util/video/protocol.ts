@@ -12,13 +12,7 @@ export function protocolName(protocol: PlaybackProtocol): string {
  * is served over WebRTC with HLS as the fallback.
  */
 export function isHlsSource(source?: string | null): boolean {
-    if (!source) return false;
-
-    try {
-        return ['http:', 'https:'].includes(new URL(source).protocol);
-    } catch {
-        return false;
-    }
+    return !!source && /^https?:/i.test(source);
 }
 
 /**
@@ -27,12 +21,12 @@ export function isHlsSource(source?: string | null): boolean {
  */
 export function playbackOrder(
     protocols: VideoLeaseProtocols | undefined,
-    source?: string | null,
+    hls = false,
     webrtcSupported = true,
 ): PlaybackProtocol[] {
     if (!protocols) return [];
 
-    const preferred: PlaybackProtocol[] = isHlsSource(source)
+    const preferred: PlaybackProtocol[] = hls
         ? ['hls', 'webrtc']
         : ['webrtc', 'hls'];
 

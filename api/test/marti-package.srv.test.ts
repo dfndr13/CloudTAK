@@ -10,7 +10,7 @@ import Flight from './flight.js';
 import { DataPackage } from '@tak-ps/node-cot';
 import FileCommands from '@tak-ps/node-tak/lib/api/files';
 import Sinon from 'sinon';
-import stream2buffer from '../stateless/lib/stream.js';
+import { buffer } from 'node:stream/consumers';
 import S3 from '../common/aws/s3.js';
 import { Readable } from 'node:stream';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -390,7 +390,7 @@ test('PUT api/marti/package - private package upload uses application/zip for fi
 
                 assert.equal(request.headers['content-type'], 'application/zip');
 
-                await fsp.writeFile(outputPath, await stream2buffer(request));
+                await fsp.writeFile(outputPath, await buffer(request));
 
                 const dp = await DataPackage.parse(outputPath);
 
@@ -509,7 +509,7 @@ test('PUT api/marti/package - mission destination attaches files by hash before 
             LastModified: new Date(),
             ETag: '"abc"',
         }]);
-        Sinon.stub(S3, 'get').resolves(Readable.from([Buffer.from('jpg-bytes')]));
+        Sinon.stub(S3, 'get').callsFake(async () => Readable.from([Buffer.from('jpg-bytes')]));
 
         flight.tak.mockMarti.unshift(async (request: IncomingMessage, response: ServerResponse) => {
             if (!request.method || !request.url) return false;
@@ -517,7 +517,7 @@ test('PUT api/marti/package - mission destination attaches files by hash before 
             const url = new URL(request.url, 'http://takserver');
 
             if (request.method === 'POST' && url.pathname === '/Marti/sync/upload') {
-                const body = await stream2buffer(request);
+                const body = await buffer(request);
 
                 if (url.searchParams.get('name') === 'photo.jpg') {
                     // Raw attachment upload - stored under its own sha256 so the hash in the CoT's attachment_list resolves
@@ -599,7 +599,7 @@ test('PUT api/marti/package - mission destination attaches files by hash before 
                 order.push('mission-package');
 
                 // TAK Server ignores the manifest, so the mission package must not carry the attachment
-                await fsp.writeFile(missionPackagePath, await stream2buffer(request));
+                await fsp.writeFile(missionPackagePath, await buffer(request));
                 const dp = await DataPackage.parse(missionPackagePath);
                 assert.equal(dp.contents.length, 1);
                 assert.ok(dp.contents[0]._attributes.zipEntry.endsWith('.cot'));
@@ -614,7 +614,7 @@ test('PUT api/marti/package - mission destination attaches files by hash before 
                 response.end();
                 return true;
             } else if (request.method === 'PUT' && url.pathname === `/Marti/api/missions/guid/${guid}/contents`) {
-                const body = JSON.parse(String(await stream2buffer(request)));
+                const body = JSON.parse(String(await buffer(request)));
                 attachedHashes = body.hashes;
                 order.push('attach-contents');
 
@@ -677,7 +677,7 @@ test('PUT api/marti/package - mission destination attaches files by hash before 
 flight.user({ username: 'pkgowner', admin: false });
 flight.user({ username: 'pkgviewer', admin: false });
 
-test('PATCH api/marti/package/:uid - User with overlapping active channel can update latest package metadata', async () => {
+test('PATCH api/marti/package/:uid - Owner with overlapping active channel can update latest package metadata', async () => {
     let searchCount = 0;
     let groupsHandlerHit = false;
     let uploadHit = false;
@@ -700,7 +700,7 @@ test('PATCH api/marti/package/:uid - User with overlapping active channel can up
                         Size: 123,
                         MIMEType: 'application/zip',
                         EXPIRATION: '-1',
-                        SubmissionUser: 'pkgowner@example.com',
+                        SubmissionUser: 'someone-else@example.com',
                         PrimaryKey: 'older-primary',
                         Hash: 'older-hash',
                         CreatorUid: 'pkgowner',
@@ -713,7 +713,7 @@ test('PATCH api/marti/package/:uid - User with overlapping active channel can up
                         Size: 456,
                         MIMEType: 'application/zip',
                         EXPIRATION: searchCount > 1 ? '1234567890' : '-1',
-                        SubmissionUser: 'someone-else@example.com',
+                        SubmissionUser: 'pkgowner@example.com',
                         PrimaryKey: 'latest-primary',
                         Hash: 'latest-hash',
                         CreatorUid: 'pkgowner',
@@ -780,7 +780,7 @@ test('PATCH api/marti/package/:uid - User with overlapping active channel can up
 
                 return true;
             } else if (request.method === 'PUT' && request.url === '/Marti/api/sync/metadata/latest-hash/keywords') {
-                const body = await stream2buffer(request);
+                const body = await buffer(request);
 
                 assert.deepEqual(JSON.parse(body.toString()), ['updated']);
 
@@ -1021,6 +1021,105 @@ test('PATCH api/marti/package/:uid - User without overlapping active channel can
     flight.tak.reset();
 });
 
+test('PATCH api/marti/package/:uid - Non-owner with overlapping active channel cannot update', async () => {
+    let attemptedUpdate = false;
+
+    try {
+        flight.tak.mockMarti.unshift(async (request: IncomingMessage, response: ServerResponse) => {
+            if (!request.method || !request.url) {
+                return false;
+            } else if (request.method === 'GET' && request.url.includes('/Marti/sync/search?uid=nonowner-pkg-uid')) {
+                response.setHeader('Content-Type', 'application/json');
+                response.write(JSON.stringify({
+                    resultCount: 1,
+                    results: [{
+                        UID: 'nonowner-pkg-uid',
+                        SubmissionDateTime: '2025-01-01T00:00:00.000Z',
+                        Keywords: ['latest'],
+                        Tool: 'public',
+                        Size: 456,
+                        MIMEType: 'application/zip',
+                        EXPIRATION: '-1',
+                        SubmissionUser: 'pkgowner@example.com',
+                        PrimaryKey: 'nonowner-primary',
+                        Hash: 'nonowner-hash',
+                        CreatorUid: 'pkgowner',
+                        Name: 'Non Owner Package',
+                    }],
+                }));
+                response.end();
+
+                return true;
+            } else if (request.method === 'GET' && request.url === '/Marti/api/groups/all?useCache=true') {
+                response.setHeader('Content-Type', 'application/json');
+                response.write(JSON.stringify({
+                    version: '3',
+                    type: 'com.bbn.marti.remote.groups.Group',
+                    data: [{
+                        name: 'Blue',
+                        direction: 'IN',
+                        created: new Date().toISOString(),
+                        type: 'SYSTEM',
+                        bitpos: 1,
+                        active: true,
+                    }, {
+                        name: 'Red',
+                        direction: 'IN',
+                        created: new Date().toISOString(),
+                        type: 'SYSTEM',
+                        bitpos: 2,
+                        active: false,
+                    }],
+                }));
+                response.end();
+
+                return true;
+            } else if (request.method === 'GET' && request.url.includes('/Marti/api/files/metadata')) {
+                response.setHeader('Content-Type', 'application/json');
+                response.write(JSON.stringify({
+                    data: [{
+                        Name: 'Non Owner Package',
+                        Hash: 'nonowner-hash',
+                        Groups: 'Blue',
+                    }],
+                }));
+                response.end();
+
+                return true;
+            } else if (request.method === 'PUT' && request.url.includes('/Marti/api/sync/metadata/nonowner-hash/')) {
+                attemptedUpdate = true;
+
+                response.writeHead(200);
+                response.end();
+
+                return true;
+            } else {
+                return false;
+            }
+        });
+
+        const res = await flight.fetch('/api/marti/package/nonowner-pkg-uid', {
+            method: 'PATCH',
+            auth: {
+                bearer: flight.token.pkgviewer,
+            },
+            body: {
+                keywords: ['updated'],
+            },
+        }, false);
+
+        assert.equal(res.status, 403);
+        assert.equal(res.body.message, 'Insufficient Access to update Package');
+        assert.equal(attemptedUpdate, false);
+    } catch (err) {
+        assert.ifError(err);
+    } finally {
+        flight.stateful?.conns.delete('pkgviewer@example.com');
+    }
+
+    flight.tak.reset();
+});
+
 test('PATCH api/marti/package/:uid - Admin can update any package', async () => {
     let searchCount = 0;
 
@@ -1053,7 +1152,7 @@ test('PATCH api/marti/package/:uid - Admin can update any package', async () => 
 
                 return true;
             } else if (request.method === 'PUT' && request.url === '/Marti/api/sync/metadata/admin-hash/keywords') {
-                const body = await stream2buffer(request);
+                const body = await buffer(request);
 
                 assert.deepEqual(JSON.parse(body.toString()), ['missionpackage', 'admin-updated']);
 

@@ -1,6 +1,5 @@
 import { Type, Static } from '@sinclair/typebox';
 import jwt from 'jsonwebtoken';
-import moment from 'moment';
 import Schema from '@openaddresses/batch-schema';
 import Err from '@openaddresses/batch-error';
 import Auth, { AuthUser, AuthResource, AuthResourceAccess } from '../../common/auth.js';
@@ -116,7 +115,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 source_id: Type.Optional(Type.Union([Type.Null(), Type.String()])),
                 source_type: Type.Enum(VideoLease_SourceType),
                 source_model: Type.String(),
-                proxy: Type.Optional(Type.Union([Type.Null(), Type.String()])),
+                source_hls: Type.Boolean({ description: 'The lease source is an HLS stream' }),
                 protocols: Protocols,
             })),
         }),
@@ -196,7 +195,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                     source_id: lease.source_id,
                     source_type: lease.source_type,
                     source_model: lease.source_model || '',
-                    proxy: lease.proxy,
+                    source_hls: !!lease.proxy && /^https?:/i.test(lease.proxy),
                 };
 
                 const protocols = await videoControl.protocols(lease, ProtocolPopulation.READ);
@@ -233,6 +232,22 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 Err.respond(new Err(400, null, 'Invalid URL'), res);
             }
 
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/video/proxy', {
+        name: 'Proxy Allow List',
+        group: 'VideoLease',
+        description: 'Internal addresses the Media Server is permitted to use as a Lease proxy source',
+        res: Type.Object({
+            allow: Type.Array(Type.String()),
+        }),
+        security: Auth.security({ resources: [AuthResourceAccess.LEASE], admin: true }),
+    }, async (req, res) => {
+        try {
+            res.json({ allow: await videoControl.proxyAllow() });
+        } catch (err) {
             Err.respond(err, res);
         }
     });
@@ -491,18 +506,12 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         try {
             const user = await Auth.as_user(config, req);
 
-            if (!user.is_admin() && req.body.duration > 60 * 60 * 24) {
-                throw new Err(400, null, 'Only Administrators can request a lease > 24 hours');
-            } else if (!user.is_admin() && req.body.permanent) {
-                throw new Err(400, null, 'Only Administrators can request permanent leases');
-            }
-
             const lease = await videoControl.generate({
                 name: req.body.name,
                 ephemeral: req.body.ephemeral,
                 channel: req.body.channel,
                 share: req.body.share,
-                expiration: req.body.permanent ? null : moment().add(req.body.duration, 'seconds').toISOString(),
+                expiration: ECSVideoControl.expiration(req.body, user.is_admin()) ?? null,
                 source_id: req.body.source_id,
                 source_type: req.body.source_type,
                 source_model: req.body.source_model,
@@ -560,12 +569,6 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         try {
             const user = await Auth.as_user(config, req);
 
-            if (!user.is_admin() && req.body.duration && req.body.duration > 60 * 60 * 24) {
-                throw new Err(400, null, 'Only Administrators can request a lease > 24 hours');
-            } else if (!user.is_admin() && req.body.permanent) {
-                throw new Err(400, null, 'Only Administrators can request permanent leases');
-            }
-
             const lease = await videoControl.commit(req.params.lease, {
                 name: req.body.name,
                 channel: req.body.channel ? req.body.channel : null,
@@ -573,7 +576,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 secure: req.body.secure,
                 recording: req.body.recording,
                 publish: req.body.publish,
-                expiration: req.body.permanent ? null : moment().add(req.body.duration, 'seconds').toISOString(),
+                expiration: ECSVideoControl.expiration(req.body, user.is_admin()) ?? null,
                 source_id: req.body.source_id,
                 source_type: req.body.source_type,
                 source_model: req.body.source_model,

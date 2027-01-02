@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import jwt from 'jsonwebtoken';
 import { eq } from 'drizzle-orm';
 import { ProfileVideo } from '../common/schema.js';
 import Flight from './flight.js';
@@ -230,7 +231,7 @@ test('PATCH: api/video/lease/:lease - Update Lease', async () => {
 
 test('PATCH: api/video/lease/:lease - proxy must be a supported stream URL', async () => {
     try {
-        for (const proxy of ['file:///etc/passwd', 'gopher://169.254.169.254/', 'not a url']) {
+        for (const proxy of ['file:///etc/passwd', 'gopher://169.254.169.254/', 'not a url', 'HTTP://example.com/live.m3u8', 'Rtsp://example.com/live', ' https://example.com/live.m3u8']) {
             const res = await flight.fetch(`/api/video/lease/${leaseId}`, {
                 method: 'PATCH',
                 auth: {
@@ -382,6 +383,51 @@ test('GET: api/video/active - SRT feed resolves to hosted lease', async () => {
         assert.ok(res.body.metadata.protocols.hls, 'HLS playback available');
     } catch (err) {
         assert.ifError(err);
+    }
+});
+
+test('GET: api/video/active - lease source is not returned', async () => {
+    if (!flight.config) throw new Error('Flight config not initialized');
+
+    await flight.config.models.VideoLease.commit(leaseId, {
+        proxy: 'rtsp://camuser:campass@10.1.2.3:554/live',
+    });
+
+    const mediaClient = agent.get('http://media-server:9997');
+
+    mediaClient.intercept({
+        path: `/path/${leasePath}`,
+        method: 'GET',
+    }).reply(200, {
+        name: leasePath,
+        confName: leasePath,
+        source: null,
+        ready: true,
+        readyTime: null,
+        tracks: [],
+        bytesReceived: 0,
+        bytesSent: 0,
+        readers: [],
+    });
+
+    try {
+        const url = `srt://media-server:8890/%3Fstreamid=read:${leasePath}`;
+        const res = await flight.fetch(`/api/video/active?url=${encodeURIComponent(url)}`, {
+            method: 'GET',
+            auth: {
+                bearer: flight.token.user,
+            },
+        }, true);
+
+        assert.equal(res.status, 200, 'Status 200');
+        assert.equal(res.body.metadata.source_hls, false);
+        assert.equal(res.body.metadata.proxy, undefined);
+        assert.ok(!JSON.stringify(res.body).includes('campass'), 'Source credentials not returned');
+        assert.ok(!JSON.stringify(res.body).includes('10.1.2.3'), 'Source address not returned');
+    } catch (err) {
+        assert.ifError(err);
+    } finally {
+        await flight.config.models.VideoLease.commit(leaseId, { proxy: null });
     }
 });
 
@@ -647,6 +693,9 @@ test('Video Lease publish credentials are withheld from receive-only channel mem
             body: { name: 'Secure Shared', duration: 3600, secure: true, share: true, channel: 'SAR' },
         }, true);
         assert.ok(shared.body.stream_pass);
+        assert.match(shared.body.stream_pass, /^[0-9a-f]{24}$/);
+        assert.match(shared.body.read_pass, /^[0-9a-f]{24}$/);
+        assert.notEqual(shared.body.stream_pass, shared.body.read_pass);
 
         const read = await flight.fetch(`/api/video/lease/${shared.body.id}`, {
             method: 'GET',
@@ -664,6 +713,20 @@ test('Video Lease publish credentials are withheld from receive-only channel mem
         assert.ok(!list.body.items[0].stream_pass);
         assert.equal(list.body.items[0].read_pass, shared.body.read_pass);
 
+        await flight.config!.models.VideoLease.commit(shared.body.id, { proxy: 'rtsp://camuser:campass@10.1.2.3:554/live' });
+
+        const source = await flight.fetch(`/api/video/lease/${shared.body.id}`, {
+            method: 'GET',
+            auth: { bearer: flight.token.user },
+        }, true);
+        assert.equal(source.body.proxy, 'rtsp:');
+
+        const sourceList = await flight.fetch('/api/video/lease?expired=all&ephemeral=all&filter=Secure', {
+            method: 'GET',
+            auth: { bearer: flight.token.user },
+        }, true);
+        assert.equal(sourceList.body.items[0].proxy, 'rtsp:');
+
         flight.tak.mockMarti.splice(flight.tak.mockMarti.indexOf(readOnly), 1, both);
         await flight.refreshChannels('user@example.com');
 
@@ -672,6 +735,7 @@ test('Video Lease publish credentials are withheld from receive-only channel mem
             auth: { bearer: flight.token.user },
         }, true);
         assert.equal(writer.body.stream_pass, shared.body.stream_pass);
+        assert.equal(writer.body.proxy, 'rtsp://camuser:campass@10.1.2.3:554/live');
 
         const writerList = await flight.fetch('/api/video/lease?expired=all&ephemeral=all&filter=Secure', {
             method: 'GET',
@@ -685,6 +749,58 @@ test('Video Lease publish credentials are withheld from receive-only channel mem
             const index = flight.tak.mockMarti.indexOf(mock);
             if (index !== -1) flight.tak.mockMarti.splice(index, 1);
         }
+    }
+});
+
+test('GET: api/video/proxy - Media Server', async () => {
+    try {
+        const media = 'etl.' + jwt.sign({ access: 'lease', id: 'any', internal: true }, 'coe-wildland-fire');
+
+        const empty = await flight.fetch('/api/video/proxy', {
+            method: 'GET',
+            auth: { bearer: media },
+        }, true);
+        assert.deepEqual(empty.body, { allow: ['media-server'] });
+
+        await flight.config!.models.Setting.generate({
+            key: 'media::proxy::allow',
+            value: JSON.stringify(['camera.internal', 'http://10.0.0.5:554']),
+        });
+
+        const res = await flight.fetch('/api/video/proxy', {
+            method: 'GET',
+            auth: { bearer: media },
+        }, true);
+        assert.deepEqual(res.body, { allow: ['media-server', 'camera.internal', 'http://10.0.0.5:554'] });
+
+        const admin = await flight.fetch('/api/video/proxy', {
+            method: 'GET',
+            auth: { bearer: flight.token.admin },
+        }, true);
+        assert.deepEqual(admin.body, res.body);
+    } catch (err) {
+        assert.ifError(err);
+    }
+});
+
+test('GET: api/video/proxy - Refused', async () => {
+    try {
+        const user = await flight.fetch('/api/video/proxy', {
+            method: 'GET',
+            auth: { bearer: flight.token.user },
+        }, false);
+        assert.equal(user.status, 401);
+
+        const layer = await flight.fetch('/api/video/proxy', {
+            method: 'GET',
+            auth: { bearer: 'etl.' + jwt.sign({ access: 'layer', id: 1, internal: true }, 'coe-wildland-fire') },
+        }, false);
+        assert.notEqual(layer.status, 200);
+
+        const anon = await flight.fetch('/api/video/proxy', { method: 'GET' }, false);
+        assert.notEqual(anon.status, 200);
+    } catch (err) {
+        assert.ifError(err);
     }
 });
 

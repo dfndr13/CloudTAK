@@ -1,11 +1,12 @@
 import Err from '@openaddresses/batch-error';
 import { fromProtocol } from '../lib/factory-basemap.js';
+import { hostedTileURL } from '../lib/tilejson.js';
 import Auth, { AuthUser, AuthResourceAccess, ResourceCreationScope } from '../../common/auth.js';
 import { canScope, scopeOwner } from '../../common/access.js';
 import readMultipart from '../lib/multipart.js';
 import type ConfigStateless from '../config.js';
 import { Response } from 'express';
-import stream2buffer from '../lib/stream.js';
+import { buffer } from 'node:stream/consumers';
 import bboxPolygon from '@turf/bbox-polygon';
 import Schema from '@openaddresses/batch-schema';
 import { validateTemplate, renderTemplate } from '../../common/style.js';
@@ -19,6 +20,8 @@ import { Basemap_Format, Basemap_Protocol, Basemap_Scheme, Basemap_Type, Basemap
 import BasemapControl from '../lib/control/basemap.js';
 import IconsetControl from '../../common/control/iconset.js';
 import * as Default from '../lib/constants.js';
+
+const BASEMAP_XML_MAX_BYTES = 1024 * 1024;
 
 export default async function router(schema: Schema, config: ConfigStateless) {
     const basemapControl = new BasemapControl(config);
@@ -53,7 +56,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             const contentType = req.headers['content-type'];
 
             if (contentType && contentType.startsWith('multipart/form-data')) {
-                const files = await readMultipart(req, { files: 1 }, file => stream2buffer(file.body));
+                const files = await readMultipart(req, { files: 1, fileSize: BASEMAP_XML_MAX_BYTES }, file => buffer(file.body));
 
                 if (!files.length) throw new Err(400, null, 'No XML file received');
 
@@ -239,8 +242,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             } else if (req.body.snapping_enabled && !req.body.snapping_layer) {
                 throw new Err(400, null, 'A snapping_layer must be provided when enabling snapping');
             } else if (req.body.snapping_enabled) {
-                const url = new URL(config.PMTILES_URL);
-                if (!req.body.url.includes(url.hostname)) {
+                if (hostedTileURL(req.body.url, config.PMTILES_URL) === null) {
                     throw new Err(400, null, 'Snapping can only be enabled on S3 hosted Basemaps');
                 }
             }
@@ -378,8 +380,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             } else if (req.body.snapping_enabled && !req.body.snapping_layer) {
                 throw new Err(400, null, 'A snapping_layer must be provided when enabling snapping');
             } else if (req.body.snapping_enabled) {
-                const u = new URL(Object.keys(config.PMTILES_URL || '').length ? config.PMTILES_URL : 'http://localhost:5001');
-                if (!url.includes(u.hostname)) {
+                if (hostedTileURL(url, config.PMTILES_URL || 'http://localhost:5001') === null) {
                     throw new Err(400, null, 'Snapping can only be enabled on S3 hosted Basemaps');
                 }
             }
@@ -391,10 +392,12 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 bounds,
             });
 
-            if (req.body.sharing_enabled !== undefined) {
-                if (req.body.sharing_enabled) {
+            const rescoped = username !== existing.username;
+
+            if (req.body.sharing_enabled !== undefined || rescoped) {
+                if (basemap.sharing_enabled) {
                     basemap = await config.models.Basemap.commit(basemap.id, {
-                        sharing_token: basemap.sharing_token || basemapControl.sharingToken(basemap.id),
+                        sharing_token: (!rescoped && basemap.sharing_token) || basemapControl.sharingToken(basemap.id),
                     });
                 } else {
                     basemap = await config.models.Basemap.commit(basemap.id, {

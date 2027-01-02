@@ -1,14 +1,14 @@
 diff --git a/node_modules/@tak-ps/node-tak/dist/lib/auth.js b/node_modules/@tak-ps/node-tak/dist/lib/auth.js
-index 45249ae..c4be05b 100644
+index 96bdc69..c78d18d 100644
 --- a/node_modules/@tak-ps/node-tak/dist/lib/auth.js
 +++ b/node_modules/@tak-ps/node-tak/dist/lib/auth.js
-@@ -1,9 +1,50 @@
+@@ -1,9 +1,49 @@
  import fetch from './fetch.js';
  import { Type } from '@sinclair/typebox';
- import { Client } from 'undici';
-+import { createHash } from 'node:crypto';
- import stream2buffer from './stream.js';
- import { encodeMultipartFormData } from './multipart.js';
+-import crypto from 'node:crypto';
++import crypto, { createHash } from 'node:crypto';
+ import { Pool } from 'undici';
+ import { json, text } from 'node:stream/consumers';
  import { typed } from './utils/typed.js';
 +/**
 + * Session reuse for certificate-authenticated requests.
@@ -53,15 +53,18 @@ index 45249ae..c4be05b 100644
  /**
   * Store the TAK Client Certificate for a connection
   */
-@@ -97,12 +138,36 @@ export class APIAuthCertificate extends APIAuth {
-                 body: multipart.body
-             };
-         }
+@@ -125,14 +165,38 @@ export class APIAuthCertificate extends APIAuth {
+     }
+     // oxlint-disable-next-line typescript/no-explicit-any
+     async fetch(api, url, opts) {
+-        const req = typed(opts);
++        const req = { ...typed(opts) };
+         const client = this.pool(api.url.origin);
 +        const jarKey = _sessionReuseEnabled ? _jarKey(api.url.origin, this.cert) : undefined;
 +        if (jarKey) {
 +            const entry = _takSessionJar.get(jarKey);
 +            if (entry && entry.cookie) {
-+                req.headers = req.headers || {};
++                req.headers = { ...req.headers };
 +                const existing = req.headers.cookie || req.headers.Cookie;
 +                req.headers.cookie = existing ? `${existing}; ${entry.cookie}` : entry.cookie;
 +            }

@@ -21,6 +21,11 @@ describe('isHlsSource', () => {
         expect(isHlsSource('http://cam.example.com/live/index.m3u8')).toBe(true);
     });
 
+    it('is true for a source redacted to its protocol', () => {
+        expect(isHlsSource('https:')).toBe(true);
+        expect(isHlsSource('rtsp:')).toBe(false);
+    });
+
     it('rejects non-http sources & missing values', () => {
         expect(isHlsSource('rtsp://cam.example.com/live')).toBe(false);
         expect(isHlsSource('srt://cam.example.com:8890?streamid=read:abc')).toBe(false);
@@ -32,23 +37,22 @@ describe('isHlsSource', () => {
 
 describe('playbackOrder', () => {
     it('defaults to WebRTC with an HLS fallback for non-HLS sources', () => {
-        expect(playbackOrder(protocols, 'rtsp://cam.example.com/live')).toEqual(['webrtc', 'hls']);
-        expect(playbackOrder(protocols, null)).toEqual(['webrtc', 'hls']);
+        expect(playbackOrder(protocols, false)).toEqual(['webrtc', 'hls']);
     });
 
     it('defaults to HLS with a WebRTC fallback for proxied HLS sources', () => {
-        expect(playbackOrder(protocols, 'https://cam.example.com/live/index.m3u8')).toEqual(['hls', 'webrtc']);
+        expect(playbackOrder(protocols, true)).toEqual(['hls', 'webrtc']);
     });
 
     it('omits protocols the media server does not offer', () => {
-        expect(playbackOrder({ hls: protocols.hls }, 'rtsp://cam.example.com/live')).toEqual(['hls']);
-        expect(playbackOrder({ webrtc: protocols.webrtc }, 'https://cam.example.com/index.m3u8')).toEqual(['webrtc']);
-        expect(playbackOrder({ rtsp: protocols.rtsp }, null)).toEqual([]);
-        expect(playbackOrder(undefined, null)).toEqual([]);
+        expect(playbackOrder({ hls: protocols.hls }, false)).toEqual(['hls']);
+        expect(playbackOrder({ webrtc: protocols.webrtc }, true)).toEqual(['webrtc']);
+        expect(playbackOrder({ rtsp: protocols.rtsp }, false)).toEqual([]);
+        expect(playbackOrder(undefined, false)).toEqual([]);
     });
 
     it('omits WebRTC when the browser does not support it', () => {
-        expect(playbackOrder(protocols, null, false)).toEqual(['hls']);
+        expect(playbackOrder(protocols, false, false)).toEqual(['hls']);
     });
 });
 

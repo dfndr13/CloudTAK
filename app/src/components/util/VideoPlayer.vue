@@ -99,7 +99,10 @@ import '@videojs/html/live-video/skin';
 import { LiveVideoPlayerElement } from '@videojs/html/live-video';
 import Hls from 'hls.js';
 import WhepReader from './video/WhepReader.ts';
+import { parseTelemetry, type Telemetry } from './video/klv.ts';
+import { exposeStreamSource } from './video/stream-source.ts';
 import {
+    isHlsSource,
     playbackOrder,
     protocolName,
     splitCredentials,
@@ -131,6 +134,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+    /** KLV sent alongside a WebRTC stream */
+    telemetry: [telemetry: Telemetry];
     metadata: [metadata: VideoPlayerMetadata];
     protocol: [protocol: PlaybackProtocol];
     error: [error: Error];
@@ -198,6 +203,8 @@ function videoElement(): HTMLVideoElement | undefined {
     return videoEl.value;
 }
 
+defineExpose({ videoElement });
+
 /**
  * Expose the media-ui-extensions live-edge properties on the native element
  * so the skin's Live badge reflects both engines - WebRTC is always at the
@@ -222,6 +229,7 @@ function bindVideo(el: Element | ComponentPublicInstance | null): void {
         },
     });
 
+    exposeStreamSource(el);
     videoEl.value = el;
 }
 
@@ -607,6 +615,15 @@ function createWebRTC(): void {
 
                 startBufferMonitoring();
             },
+            // MediaMTX forwards the stream's KLV track on a data channel
+            onDataChannel: (evt) => {
+                if (evt.channel.label !== 'KLV') return;
+                evt.channel.binaryType = 'arraybuffer';
+                evt.channel.onmessage = (message: MessageEvent<ArrayBuffer>) => {
+                    const telemetry = parseTelemetry(new Uint8Array(message.data));
+                    if (telemetry) emit('telemetry', telemetry);
+                };
+            },
             onConnected: () => {
                 const stream = video.srcObject instanceof MediaStream ? video.srcObject : undefined;
                 const track = stream?.getVideoTracks()[0];
@@ -870,14 +887,14 @@ async function requestUrlStream(url: string): Promise<void> {
         message?: string;
         metadata?: VideoPlayerMetadata & {
             protocols: VideoLeaseMetadata["protocols"];
-            proxy?: string | null;
+            source_hls: boolean;
         };
     };
 
     if (active.metadata) {
         videoProtocols.value = active.metadata.protocols;
         // The lease source decides the default - the requested URL is only how it is served
-        protocolQueue.value = playbackOrder(active.metadata.protocols, active.metadata.proxy, WhepReader.isSupported());
+        protocolQueue.value = playbackOrder(active.metadata.protocols, active.metadata.source_hls, WhepReader.isSupported());
         emit('metadata', active.metadata);
         loading.value = false;
     } else if (active.leasable) {
@@ -902,7 +919,7 @@ async function requestUrlStream(url: string): Promise<void> {
 
         videoLease.value = lease;
         videoProtocols.value = protocols;
-        protocolQueue.value = playbackOrder(protocols, lease.proxy, WhepReader.isSupported());
+        protocolQueue.value = playbackOrder(protocols, isHlsSource(lease.proxy), WhepReader.isSupported());
 
         loading.value = false;
     } else {
@@ -953,7 +970,7 @@ async function requestLeaseStream(leaseId: number): Promise<void> {
     const metadata = await fetchLeaseMetadata(lease.path);
 
     videoProtocols.value = metadata.protocols;
-    protocolQueue.value = playbackOrder(metadata.protocols, lease.proxy, WhepReader.isSupported());
+    protocolQueue.value = playbackOrder(metadata.protocols, isHlsSource(lease.proxy), WhepReader.isSupported());
 
     emit('metadata', {
         name: lease.name,
