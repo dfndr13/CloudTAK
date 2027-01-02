@@ -24,6 +24,7 @@ t CHANGELOG
 
 ### Pending Release
 
+- :bug: Cam Depot 1.3.1: pictures the host labels as plain files open again
 - :arrow_up: Cam Depot 1.3.0 and Sidebar Configurator 2.0.1
 - :arrow_up: Merge upstream v14.24.0 into the fork (security fixes; fork changes kept). The TAK Server session reuse patch is ported to `@tak-ps/node-tak` 12.54.0
 - :arrow_up: Merge upstream v14.21.3 into the fork (security fixes; no fork changes dropped)

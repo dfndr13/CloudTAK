@@ -130,6 +130,11 @@ On the web and in the apps, video opens in CloudTAK's own video pane. Pictures o
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
 
+### v1.3.1
+
+- Fixed "Still image unavailable" on cameras whose picture comes from the live picture lookup. The picture host labels some pictures as plain files; Cam Depot now looks at the file itself instead of its label.
+- Only the server route changed, so CloudTAK has to be rebuilt. Phone apps use the same server route and need no new bundle.
+
 ### v1.3.0
 
 Minimum CloudTAK v14.4.0, no upper limit.

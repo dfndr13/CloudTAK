@@ -524,6 +524,15 @@ function touchStatus(): void {
     }
 }
 
+/** Picture type from the first bytes of a file, null when it isn't a JPEG, PNG, GIF or WebP */
+function imageType(body: Buffer): string | null {
+    if (body.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg';
+    if (body.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+    if (['GIF87a', 'GIF89a'].includes(body.toString('latin1', 0, 6))) return 'image/gif';
+    if (body.toString('latin1', 0, 4) === 'RIFF' && body.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+    return null;
+}
+
 /** Current picture of a camera without a still link, at most one fetch per camera per 15 s */
 async function liveStill(camera: CatalogCamera, catalog: Catalog): Promise<{ type: string; body: Buffer } | null> {
     let entry = catalogState.stills.get(camera.id);
@@ -544,8 +553,10 @@ async function liveStill(camera: CatalogCamera, catalog: Catalog): Promise<{ typ
             if (!frame || !catalog.imageHost || frame.hostname !== catalog.imageHost) throw new Error('unexpected picture host');
 
             const img = await fetchBytes(frame, { Accept: 'image/*' }, MAX_IMAGE_BYTES);
-            const type = img.headers.get('content-type') || '';
-            if (img.status !== 200 || !type.startsWith('image/')) throw new Error(`picture returned HTTP ${img.status}`);
+            if (img.status !== 200) throw new Error(`picture returned HTTP ${img.status}`);
+            // The picture host labels some pictures application/octet-stream, so look at the file itself
+            const type = imageType(img.body);
+            if (!type) throw new Error(`not a picture (${img.headers.get('content-type') || 'no content type'})`);
             e.type = type;
             e.body = img.body;
         })().catch((err: unknown) => {
