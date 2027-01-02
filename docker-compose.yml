@@ -31,6 +31,7 @@ services:
             - API_URL=${API_URL}
             - PMTILES_URL=${PMTILES_URL}
             - NODE_EXTRA_CA_CERTS=/tak-ca.pem
+            - CAM_DEPOT_HIDE_PROVIDERS=${CAM_DEPOT_HIDE_PROVIDERS:-}
         volumes:
             - /opt/tak/certs/files/ca.pem:/tak-ca.pem
             - ./data/address-packs:/home/etl/app/dist/address-packs:ro

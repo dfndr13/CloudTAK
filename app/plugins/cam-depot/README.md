@@ -52,6 +52,19 @@ Catalog rules (TAKWERX's terms): the catalog is read at most once a day with its
 - **Camera status** (online/offline): each state's status file from the catalog, with the catalog's live status feed on top. The server polls that feed every 15 seconds (only the changes come back), and only while some browser is showing cameras: it stops a minute after the last one stops asking. Browsers ask this server every 15 seconds, only while cameras are on the map and the tab is in view.
 - **Pictures** without their own link (mostly ALERT West cameras) come from the catalog's live picture lookup through `/api/cam-depot/still/<camera>.jpg`, at most one fetch per camera per 15 seconds for the whole server. That route has no login (the video pane loads it as an image) and only answers for cameras in the catalog.
 
+## Hide a provider
+
+To leave a provider's cameras out of Cam Depot on your server, set `CAM_DEPOT_HIDE_PROVIDERS` for CloudTAK's `api` service to the provider names shown on the cameras, separated by commas:
+
+```yaml
+services:
+    api:
+        environment:
+            - CAM_DEPOT_HIDE_PROVIDERS=ABC,XYZ
+```
+
+Then run `docker compose up -d api`. Those cameras are gone from the map, the list, search and pictures for everyone; a saved favorite of one no longer opens. Until someone opens a state, the state list still shows the catalog's full count for it.
+
 ## Requirements
 
 - **No change to CloudTAK's own files for pictures.** Pictures open in Cam Depot's own picture pane (`plugin/lib/StillPane.vue`). Older versions patched CloudTAK's video pane; the installer takes that old change out if it finds it, and keeps any other change you made to that file.
@@ -129,6 +142,10 @@ On the web and in the apps, video opens in CloudTAK's own video pane. Pictures o
 ## Changes
 
 The version shows at the bottom of the Cam Depot panel (`plugin/version.ts`).
+
+### v1.3.2
+
+- New optional server setting `CAM_DEPOT_HIDE_PROVIDERS`: leave out every camera of the providers you name. See [Hide a provider](#hide-a-provider). Without it nothing changes.
 
 ### v1.3.1
 

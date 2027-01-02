@@ -61,6 +61,13 @@ const CATALOG_CREDIT = 'Camera data: Cam Depot (TAKWERX)';
 const STATUS_POLL_MS = 15 * 1000;
 const STATUS_IDLE_MS = 60 * 1000;
 
+/**
+ * Camera providers this server leaves out everywhere (map, list, search, pictures):
+ * catalog provider ids, comma separated, e.g. CAM_DEPOT_HIDE_PROVIDERS=ABC,XYZ
+ */
+const HIDDEN_PROVIDERS = new Set((process.env.CAM_DEPOT_HIDE_PROVIDERS || '')
+    .split(',').map(id => id.trim().toUpperCase()).filter(Boolean));
+
 const PLACE_NAMES: Record<string, string> = {
     AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado',
     CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia',
@@ -280,6 +287,7 @@ function parseStateFile(st: string, body: unknown, catalog: Catalog, withImages:
 
     for (const c of body) {
         if (!c || typeof c !== 'object') continue;
+        if (HIDDEN_PROVIDERS.has(str(c.pr).toUpperCase())) continue;
         const rawId = str(c.id);
         const lat = Number(c.lat);
         const lon = Number(c.lon);
@@ -607,7 +615,8 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 id: st,
                 name: placeName(st),
                 country: PROVINCE_NAMES[st] ? 'CA' : 'US',
-                cameras: s.cameras,
+                // The catalog's own count includes hidden providers; the state's file, once read, doesn't
+                cameras: HIDDEN_PROVIDERS.size ? catalogState.files.get(st)?.cameras.length ?? s.cameras : s.cameras,
             }));
             // United States first, then Canada, each by name
             items.sort((a, b) => b.country.localeCompare(a.country) || a.name.localeCompare(b.name));
